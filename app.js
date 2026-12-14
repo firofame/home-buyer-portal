@@ -1,6 +1,6 @@
 // Firofame Home Buyer Portal — UI layer. Pure logic lives in lib.js (window.HBP).
 const {
-  enrichProject, escapeHtml, escapeCsv, formatINR, formatReraDate, normaliseMobile
+  asArray, enrichProject, escapeHtml, escapeCsv, formatINR, formatReraDate, normaliseMobile
 } = window.HBP;
 
 const PAGE_SIZE = 60;
@@ -10,7 +10,7 @@ let allProjects = [];
 let projectById = new Map();
 let filteredProjects = [];
 let renderedCount = 0;
-let favoriteIds = new Set(readStorage('firofame_favs', []));
+let favoriteIds = new Set(asArray(readStorage('firofame_favs', [])));
 let buyerNotes = readStorage('firofame_notes', {});
 let compareQueue = new Set();
 let showingFavsOnly = false;
