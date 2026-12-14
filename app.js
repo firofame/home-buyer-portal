@@ -1,6 +1,6 @@
 // Firofame Home Buyer Portal — UI layer. Pure logic lives in lib.js (window.HBP).
 const {
-  computeEmi, enrichProject, escapeHtml, escapeCsv, formatINR, formatReraDate, normaliseMobile
+  enrichProject, escapeHtml, escapeCsv, formatINR, formatReraDate, normaliseMobile
 } = window.HBP;
 
 const PAGE_SIZE = 60;
@@ -59,18 +59,16 @@ const dockItems = $('dock-items');
 
 const modalOverlay = $('modal-overlay');
 const modalBody = $('modal-body');
-const calcModalOverlay = $('calc-modal-overlay');
 const compareModalOverlay = $('compare-modal-overlay');
 const compareMatrixContainer = $('compare-matrix-container');
 const checklistModalOverlay = $('checklist-modal-overlay');
 const toastEl = $('toast');
 
-const MODALS = [modalOverlay, calcModalOverlay, compareModalOverlay, checklistModalOverlay];
+const MODALS = [modalOverlay, compareModalOverlay, checklistModalOverlay];
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
-  initEmiCalculator();
 
   let rawData;
   try {
@@ -258,10 +256,6 @@ function cardHtml(p) {
             <div class="price-title"><i class="fa-solid fa-tags" aria-hidden="true"></i> Est. Price Guide</div>
             <div class="price-val">${p.est_price_str}</div>
           </div>
-          ${p.est_price_min != null ? `
-          <button type="button" class="btn btn-secondary btn-quick-emi btn-sm" data-price="${p.est_price_min}" aria-label="Calculate EMI for ${name}">
-            <i class="fa-solid fa-calculator" aria-hidden="true"></i> EMI
-          </button>` : ''}
         </div>
 
         <div class="card-details-grid">
@@ -483,10 +477,6 @@ function showProjectDetails(uid) {
           ${p.avg_unit_sqft ? `Avg. Unit Size: ~${p.avg_unit_sqft.toLocaleString('en-IN')} sq.ft · ` : ''}Heuristic from district ₹/sq.ft benchmarks, not a quoted price.
         </div>
       </div>
-      ${p.est_price_min != null ? `
-      <button type="button" class="btn btn-emerald btn-open-emi" data-price="${p.est_price_min}">
-        <i class="fa-solid fa-calculator" aria-hidden="true"></i> Calculate EMI
-      </button>` : ''}
     </div>
 
     <div class="modal-section">
@@ -657,10 +647,6 @@ function renderComparisonMatrix() {
         ${row('Proposed Completion', p => formatReraDate(p.proposed_completion_date))}
         ${row('Promoter / Developer', p => escapeHtml(p.promoter_name || 'N/A'))}
         ${row('RERA Registration', p => `<span class="rera-badge">${escapeHtml(p.registration_number || 'N/A')}</span>`)}
-        ${row('Action', p => p.est_price_min != null ? `
-          <button type="button" class="btn btn-emerald btn-open-emi btn-sm" data-price="${p.est_price_min}" aria-label="Calculate EMI for ${escapeHtml(p.name)}">
-            <i class="fa-solid fa-calculator" aria-hidden="true"></i> EMI
-          </button>` : '—')}
       </tbody>
     </table>
   `;
@@ -668,40 +654,6 @@ function renderComparisonMatrix() {
   openModal(compareModalOverlay);
 }
 
-// Loan EMI Calculator
-const calcInputs = {
-  price: $('calc-price'),
-  downPaymentPct: $('calc-downpay-pct'),
-  annualRatePct: $('calc-rate'),
-  tenureYears: $('calc-tenure')
-};
-
-function updateEmi() {
-  const r = computeEmi({
-    price: calcInputs.price.value,
-    downPaymentPct: calcInputs.downPaymentPct.value,
-    annualRatePct: calcInputs.annualRatePct.value,
-    tenureYears: calcInputs.tenureYears.value
-  });
-  $('calc-emi-display').textContent = `${formatINR(r.emi)} / mo`;
-  $('calc-loan-amt').textContent = formatINR(r.loanAmount);
-  $('calc-down-amt').textContent = formatINR(r.downPayment);
-  $('calc-total-interest').textContent = formatINR(r.totalInterest);
-  $('calc-total-payable').textContent = formatINR(r.totalPayable);
-}
-
-function initEmiCalculator() {
-  Object.values(calcInputs).forEach(inp => inp.addEventListener('input', updateEmi));
-  updateEmi();
-}
-
-function openEmiCalculatorWithPrice(price) {
-  if (price > 0) {
-    calcInputs.price.value = Math.round(price);
-    updateEmi();
-  }
-  openModal(calcModalOverlay);
-}
 
 function setFavView(favOnly) {
   showingFavsOnly = favOnly;
@@ -776,7 +728,6 @@ function setupEventListeners() {
     if (btn.classList.contains('btn-view-details')) showProjectDetails(btn.dataset.id);
     else if (btn.classList.contains('btn-bookmark')) toggleFavorite(btn.dataset.id);
     else if (btn.classList.contains('btn-compare-toggle')) toggleCompare(btn.dataset.id);
-    else if (btn.classList.contains('btn-quick-emi')) openEmiCalculatorWithPrice(parseFloat(btn.dataset.price));
   });
 
   dockItems.addEventListener('click', e => {
@@ -798,7 +749,6 @@ function setupEventListeners() {
     renderComparisonMatrix();
   });
 
-  [$('nav-btn-calc'), $('tool-btn-emi')].forEach(b => b.addEventListener('click', () => openModal(calcModalOverlay)));
   [$('nav-btn-checklist'), $('tool-btn-checklist')].forEach(b => b.addEventListener('click', () => openModal(checklistModalOverlay)));
 
   // Close buttons, backdrop click and in-modal actions for every modal
@@ -811,8 +761,7 @@ function setupEventListeners() {
       }
       const btn = e.target.closest('button');
       if (!btn) return;
-      if (btn.classList.contains('btn-open-emi')) openEmiCalculatorWithPrice(parseFloat(btn.dataset.price));
-      else if (btn.classList.contains('modal-fav-toggle')) {
+      if (btn.classList.contains('modal-fav-toggle')) {
         toggleFavorite(btn.dataset.id);
         showProjectDetails(btn.dataset.id);
         modalOverlay.querySelector('.modal-fav-toggle')?.focus();

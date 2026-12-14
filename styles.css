@@ -886,26 +886,7 @@ button {
   gap: 0.5rem;
 }
 
-/* EMI Calculator Inputs */
-.calc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.calc-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.calc-group label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
+/* Form inputs */
 .calc-input {
   width: 100%;
   padding: 0.75rem 1rem;
@@ -916,22 +897,6 @@ button {
   font-size: 1rem;
   font-weight: 600;
   outline: none;
-}
-
-.calc-results-box {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-md);
-  padding: 1.5rem;
-  text-align: center;
-  margin-top: 1.5rem;
-}
-
-.calc-emi-val {
-  font-family: var(--font-heading);
-  font-size: 2.2rem;
-  font-weight: 800;
-  color: #34d399;
 }
 
 /* Comparison Table */
@@ -1011,9 +976,6 @@ footer {
   .projects-grid {
     grid-template-columns: 1fr;
   }
-  .calc-grid {
-    grid-template-columns: 1fr;
-  }
   .compare-dock {
     width: 90%;
     flex-direction: column;
@@ -1060,11 +1022,6 @@ h3.modal-section-title, h3.project-title { margin: 0; }
 
 .load-more-row { display: flex; justify-content: center; margin: 1.5rem 0 2rem; }
 
-.calc-breakdown {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.5rem 1rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-main);
-}
-.calc-note { margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted); }
 
 .toast {
   position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%) translateY(1rem);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Firofame Home Buyer Portal - Verified Kerala RERA Real Estate Decision Engine</title>
-  <meta name="description" content="Explore, compare, and analyze 1,650+ RERA-registered real estate projects across Kerala. Indicative price guides, EMI calculator, promoter details, and side-by-side property comparison.">
+  <meta name="description" content="Explore, compare, and analyze 1,650+ RERA-registered real estate projects across Kerala. Indicative price guides, promoter details, and side-by-side property comparison.">
   
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -26,7 +26,6 @@
         </div>
       </div>
       <div class="nav-actions">
-        <button type="button" id="nav-btn-calc" class="btn btn-secondary"><i class="fa-solid fa-calculator" aria-hidden="true"></i> EMI Calculator</button>
         <button type="button" id="nav-btn-checklist" class="btn btn-secondary"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Buyer Checklist</button>
         <button type="button" id="nav-btn-bookmarks" class="btn btn-amber"><i class="fa-solid fa-heart" aria-hidden="true"></i> Shortlist (<span id="nav-fav-count">0</span>)</button>
       </div>
@@ -69,14 +68,6 @@
 
     <!-- Buyer Tools Ribbon -->
     <nav class="buyer-tools-ribbon" aria-label="Buyer tools">
-      <button type="button" class="tool-badge-btn" id="tool-btn-emi">
-        <div class="tool-icon purple"><i class="fa-solid fa-calculator" aria-hidden="true"></i></div>
-        <div class="tool-info">
-          <div class="title">Mortgage & EMI Calculator</div>
-          <div class="desc">Calculate monthly payments & loan tenure</div>
-        </div>
-      </button>
-
       <button type="button" class="tool-badge-btn" id="tool-btn-compare">
         <div class="tool-icon emerald"><i class="fa-solid fa-code-compare" aria-hidden="true"></i></div>
         <div class="tool-info">
@@ -248,46 +239,6 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <button type="button" id="modal-close" class="modal-close" aria-label="Close dossier"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       <div id="modal-body"></div>
-    </div>
-  </div>
-
-  <!-- EMI Calculator Modal -->
-  <div id="calc-modal-overlay" class="modal-overlay">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="calc-title">
-      <button type="button" id="calc-modal-close" class="modal-close" aria-label="Close EMI calculator"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-      <h2 class="modal-header-title" id="calc-title"><i class="fa-solid fa-calculator" style="color: var(--primary-light);" aria-hidden="true"></i> Home Loan EMI Calculator</h2>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Estimate your monthly home loan repayments, principal breakdown, and required down payment.</p>
-
-      <div class="calc-grid">
-        <div class="calc-group">
-          <label for="calc-price">Estimated Property Price (₹)</label>
-          <input type="number" id="calc-price" class="calc-input" value="6500000" min="0" step="100000" inputmode="numeric">
-        </div>
-        <div class="calc-group">
-          <label for="calc-downpay-pct">Down Payment (%)</label>
-          <input type="number" id="calc-downpay-pct" class="calc-input" value="20" min="0" max="100" inputmode="decimal">
-        </div>
-        <div class="calc-group">
-          <label for="calc-rate">Interest Rate (% p.a.)</label>
-          <input type="number" id="calc-rate" class="calc-input" value="8.5" min="0" max="30" step="0.05" inputmode="decimal">
-        </div>
-        <div class="calc-group">
-          <label for="calc-tenure">Loan Tenure (Years)</label>
-          <input type="number" id="calc-tenure" class="calc-input" value="20" min="1" max="40" inputmode="numeric">
-        </div>
-      </div>
-
-      <div class="calc-results-box" role="status" aria-live="polite">
-        <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Estimated Monthly EMI</div>
-        <div id="calc-emi-display" class="calc-emi-val">₹45,127 / mo</div>
-        <div class="calc-breakdown">
-          <div>Down Payment: <strong id="calc-down-amt">₹13,00,000</strong></div>
-          <div>Loan Amount: <strong id="calc-loan-amt">₹52,00,000</strong></div>
-          <div>Total Interest: <strong id="calc-total-interest">₹56,30,434</strong></div>
-          <div>Total Payable: <strong id="calc-total-payable">₹1,08,30,434</strong></div>
-        </div>
-        <p class="calc-note">Reducing-balance EMI with monthly rests. Excludes processing fees, stamp duty and registration charges.</p>
-      </div>
     </div>
   </div>
 

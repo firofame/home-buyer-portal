@@ -23,39 +23,6 @@
     return Number.isFinite(n) ? n : 0;
   };
 
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-  /**
-   * Home-loan EMI (reducing balance, monthly compounding).
-   * EMI = P·r·(1+r)^n / ((1+r)^n − 1), r = annual% / 1200, n = months.
-   * Inputs are sanitised: negatives → 0, down payment clamped to 0–100 %,
-   * tenure clamped to 1–40 years and rounded to whole months.
-   */
-  function computeEmi({ price, downPaymentPct, annualRatePct, tenureYears }) {
-    const p = Math.max(0, toNum(price));
-    const down = clamp(toNum(downPaymentPct), 0, 100);
-    const rate = clamp(toNum(annualRatePct), 0, 100);
-    const years = clamp(toNum(tenureYears) || 1, 1, 40);
-
-    const months = Math.max(1, Math.round(years * 12));
-    const downPayment = p * down / 100;
-    const loanAmount = p - downPayment;
-    const r = rate / 12 / 100;
-
-    let emi;
-    if (loanAmount <= 0) {
-      emi = 0;
-    } else if (r === 0) {
-      emi = loanAmount / months;
-    } else {
-      const f = Math.pow(1 + r, months);
-      emi = loanAmount * r * f / (f - 1);
-    }
-
-    const totalPayable = emi * months;
-    const totalInterest = Math.max(0, totalPayable - loanAmount);
-    return { emi, months, loanAmount, downPayment, totalPayable, totalInterest };
-  }
 
   /**
    * Parse RERA date strings like "2025-12-10 00:00:00.000".
@@ -185,7 +152,7 @@
   }
 
   const api = {
-    SQM_TO_SQFT, REGIONAL_RATES, computeEmi, parseReraDate, formatReraDate, classifyReadiness,
+    SQM_TO_SQFT, REGIONAL_RATES, parseReraDate, formatReraDate, classifyReadiness,
     estimatePrice, formatPriceRange, formatINR, escapeHtml, escapeCsv, enrichProject, normaliseMobile
   };
 
