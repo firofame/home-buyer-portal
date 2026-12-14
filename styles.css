@@ -886,26 +886,7 @@ button {
   gap: 0.5rem;
 }
 
-/* EMI Calculator Inputs */
-.calc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.calc-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.calc-group label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
+/* Form inputs */
 .calc-input {
   width: 100%;
   padding: 0.75rem 1rem;
@@ -916,22 +897,6 @@ button {
   font-size: 1rem;
   font-weight: 600;
   outline: none;
-}
-
-.calc-results-box {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-md);
-  padding: 1.5rem;
-  text-align: center;
-  margin-top: 1.5rem;
-}
-
-.calc-emi-val {
-  font-family: var(--font-heading);
-  font-size: 2.2rem;
-  font-weight: 800;
-  color: #34d399;
 }
 
 /* Comparison Table */
@@ -1011,13 +976,68 @@ footer {
   .projects-grid {
     grid-template-columns: 1fr;
   }
-  .calc-grid {
-    grid-template-columns: 1fr;
-  }
   .compare-dock {
     width: 90%;
     flex-direction: column;
     gap: 0.75rem;
     border-radius: 20px;
   }
+}
+
+/* ---- Accessibility & UX additions ---- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; left: 1rem; top: -3rem; z-index: 2000;
+  background: var(--primary); color: #fff; padding: 0.5rem 1rem; border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: 1rem; }
+
+:is(button, a, input, select, textarea, .pill):focus-visible {
+  outline: 2px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
+/* Hidden modals must not be reachable by keyboard / screen readers */
+.modal-overlay { visibility: hidden; transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
+.modal-overlay.active { visibility: visible; transition: opacity 0.25s ease, visibility 0s; }
+body.modal-open { overflow: hidden; }
+
+.pill { font-family: inherit; }
+
+.modal-section-title label { cursor: pointer; }
+
+.btn-sm { padding: 0.35rem 0.75rem; font-size: 0.8rem; }
+
+.badge-ready { background: rgba(16,185,129,0.15); color: #34d399; }
+.badge-nearing { background: rgba(245,158,11,0.15); color: #fbbf24; }
+.badge-uc { background: rgba(99,102,241,0.15); color: #a5b4fc; }
+.badge-unknown { background: rgba(156,163,175,0.15); color: #d1d5db; }
+
+.compare-table th[scope="row"] { background: transparent; color: var(--text-main); font-family: var(--font-body); }
+h3.modal-section-title, h3.project-title { margin: 0; }
+
+.load-more-row { display: flex; justify-content: center; margin: 1.5rem 0 2rem; }
+
+
+.toast {
+  position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%) translateY(1rem);
+  background: var(--bg-card-solid); color: var(--text-main); border: 1px solid var(--border-color);
+  padding: 0.6rem 1rem; border-radius: var(--radius-sm); box-shadow: var(--shadow-main);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 3000;
+}
+.toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@media (max-width: 768px) {
+  .navbar { flex-wrap: wrap; gap: 1rem; }
+  .nav-actions { flex-wrap: wrap; width: 100%; }
+  .nav-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .search-bar-row { flex-wrap: wrap; }
 }

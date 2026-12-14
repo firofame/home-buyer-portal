@@ -1,162 +1,107 @@
-// Global State Variables
+// Firofame Home Buyer Portal — UI layer. Pure logic lives in lib.js (window.HBP).
+const {
+  enrichProject, escapeHtml, escapeCsv, formatINR, formatReraDate, normaliseMobile
+} = window.HBP;
+
+const PAGE_SIZE = 60;
+
+// Global State
 let allProjects = [];
+let projectById = new Map();
 let filteredProjects = [];
-let favoriteIds = new Set(JSON.parse(localStorage.getItem('firofame_favs') || '[]'));
-let buyerNotes = JSON.parse(localStorage.getItem('firofame_notes') || '{}');
+let renderedCount = 0;
+let favoriteIds = new Set(readStorage('firofame_favs', []));
+let buyerNotes = readStorage('firofame_notes', {});
 let compareQueue = new Set();
 let showingFavsOnly = false;
+let lastFocusedBeforeModal = null;
 
-let localityChart = null;
-let timelineChart = null;
+function readStorage(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return v ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
 
-// Regional Price Per Sq.Ft Benchmarks in Kerala (₹ / sq.ft)
-const REGIONAL_RATES = {
-  'Ernakulam': { min: 5500, max: 9500 },
-  'Thiruvananthapuram': { min: 5000, max: 8800 },
-  'Kozhikode': { min: 4800, max: 7800 },
-  'Thrissur': { min: 4500, max: 7200 },
-  'Kottayam': { min: 4200, max: 6800 },
-  'Kollam': { min: 3800, max: 6000 },
-  'Palakkad': { min: 3500, max: 5800 },
-  'Kannur': { min: 4000, max: 6500 },
-  'DEFAULT': { min: 3800, max: 6200 }
-};
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.warn('Could not persist', key, e);
+  }
+}
+
+const $ = (id) => document.getElementById(id);
 
 // DOM Element References
-const searchInput = document.getElementById('search-input');
-const filterDistrict = document.getElementById('filter-district');
-const filterVillage = document.getElementById('filter-village');
-const filterType = document.getElementById('filter-type');
-const filterReadiness = document.getElementById('filter-readiness');
-const sortBySelect = document.getElementById('sort-by');
-const projectsGrid = document.getElementById('projects-grid');
-const emptyState = document.getElementById('empty-state');
+const searchInput = $('search-input');
+const filterDistrict = $('filter-district');
+const filterVillage = $('filter-village');
+const filterType = $('filter-type');
+const filterReadiness = $('filter-readiness');
+const sortBySelect = $('sort-by');
+const projectsGrid = $('projects-grid');
+const emptyState = $('empty-state');
+const btnLoadMore = $('btn-load-more');
 
-const statTotalProjects = document.getElementById('stat-total-projects');
-const statTotalUnits = document.getElementById('stat-total-units');
-const statTotalArea = document.getElementById('stat-total-area');
-const statTotalVillages = document.getElementById('stat-total-villages');
+const displayedCountEl = $('displayed-count');
+const totalCountEl = $('total-count');
+const favCountEl = $('fav-count');
+const navFavCountEl = $('nav-fav-count');
 
-const displayedCountEl = document.getElementById('displayed-count');
-const totalCountEl = document.getElementById('total-count');
-const favCountEl = document.getElementById('fav-count');
-const navFavCountEl = document.getElementById('nav-fav-count');
+const btnShowAll = $('btn-show-all');
+const btnShowFavs = $('btn-show-favs');
 
-const btnExportCsv = document.getElementById('btn-export-csv');
-const btnExportJson = document.getElementById('btn-export-json');
-const btnShowAll = document.getElementById('btn-show-all');
-const btnShowFavs = document.getElementById('btn-show-favs');
-const navBtnBookmarks = document.getElementById('nav-btn-bookmarks');
+const compareDock = $('compare-dock');
+const dockItems = $('dock-items');
 
-// Compare Dock Elements
-const compareDock = document.getElementById('compare-dock');
-const compareCountDock = document.getElementById('compare-count-dock');
-const dockItems = document.getElementById('dock-items');
-const btnLaunchCompare = document.getElementById('btn-launch-compare');
-const btnClearCompare = document.getElementById('btn-clear-compare');
+const modalOverlay = $('modal-overlay');
+const modalBody = $('modal-body');
+const compareModalOverlay = $('compare-modal-overlay');
+const compareMatrixContainer = $('compare-matrix-container');
+const checklistModalOverlay = $('checklist-modal-overlay');
+const toastEl = $('toast');
 
-// Modals
-const modalOverlay = document.getElementById('modal-overlay');
-const modalClose = document.getElementById('modal-close');
-const modalBody = document.getElementById('modal-body');
-
-const calcModalOverlay = document.getElementById('calc-modal-overlay');
-const calcModalClose = document.getElementById('calc-modal-close');
-const navBtnCalc = document.getElementById('nav-btn-calc');
-const toolBtnEmi = document.getElementById('tool-btn-emi');
-
-const compareModalOverlay = document.getElementById('compare-modal-overlay');
-const compareModalClose = document.getElementById('compare-modal-close');
-const compareMatrixContainer = document.getElementById('compare-matrix-container');
-const toolBtnCompare = document.getElementById('tool-btn-compare');
-
-const checklistModalOverlay = document.getElementById('checklist-modal-overlay');
-const checklistModalClose = document.getElementById('checklist-modal-close');
-const navBtnChecklist = document.getElementById('nav-btn-checklist');
-const toolBtnChecklist = document.getElementById('tool-btn-checklist');
-const toolBtnShortlist = document.getElementById('tool-btn-shortlist');
+const MODALS = [modalOverlay, compareModalOverlay, checklistModalOverlay];
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', async () => {
+  setupEventListeners();
+
+  let rawData;
   try {
-    let rawData = [];
-    try {
-      const res = await fetch('kerala_projects.json');
-      if (res.ok) rawData = await res.json();
-    } catch (e) {
-      const fallbackRes = await fetch('data/kerala_projects.json');
-      rawData = await fallbackRes.json();
-    }
-
-    // Enrich projects with Home Buyer metrics
-    allProjects = rawData.map((p, idx) => enrichProjectData(p, idx));
-
-    initFiltersAndStats();
-    applyFilters();
-    initCharts();
-    setupEventListeners();
-    initEmiCalculator();
+    rawData = await loadData();
   } catch (err) {
-    console.error("Critical: Could not initialize home buyer portal data.", err);
+    console.error('Critical: Could not load project data.', err);
+    projectsGrid.innerHTML = '';
+    emptyState.style.display = 'block';
+    emptyState.querySelector('.empty-title').textContent = 'Could not load project data';
+    emptyState.querySelector('.empty-desc').textContent = 'Please check your connection and reload the page.';
+    return;
   }
+
+  const now = new Date();
+  allProjects = rawData.map((p, idx) => enrichProject(p, idx, now));
+  projectById = new Map(allProjects.map(p => [p.uid, p]));
+
+  // Drop stale bookmarks / notes for projects no longer in the dataset from the counters.
+  favoriteIds = new Set([...favoriteIds].filter(id => projectById.has(id)));
+
+  initFiltersAndStats();
+  applyFilters();
+  initCharts();
 });
 
-// Calculate Price Ranges, Unit Sq.Ft & Buyer Metrics
-function enrichProjectData(p, index) {
-  const units = parseInt(p.apartment_count || 0, 10) || 1;
-  const areaSqm = parseFloat(p.total_floor_area_sqm || 0);
-  const areaSqft = areaSqm * 10.7639;
-  const avgSqftPerUnit = areaSqft > 0 ? Math.round(areaSqft / units) : 1100;
-  
-  const bldCount = parseInt(p.buildings_count || 0, 10);
-  let propType = 'apartment';
-  if (bldCount >= 4 && units / (bldCount || 1) <= 3) {
-    propType = 'villa';
-  } else if (bldCount === 0 || (areaSqm > 0 && areaSqm / units > 400)) {
-    propType = 'plot';
+async function loadData() {
+  for (const url of ['kerala_projects.json', 'data/kerala_projects.json']) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch { /* try next */ }
   }
-
-  const district = (p.district || 'Thiruvananthapuram').trim();
-  const rates = REGIONAL_RATES[district] || REGIONAL_RATES['DEFAULT'];
-  
-  // Calculate price estimate range in Lakhs / Crores
-  const estMinRupees = Math.max(2500000, avgSqftPerUnit * rates.min);
-  const estMaxRupees = Math.max(3500000, avgSqftPerUnit * rates.max);
-
-  // Completion readiness
-  let compYear = 0;
-  if (p.proposed_completion_date) {
-    compYear = new Date(p.proposed_completion_date).getFullYear();
-  }
-  let readiness = 'under_construction';
-  if (compYear > 1990 && compYear <= 2026) readiness = 'ready';
-  else if (compYear === 2027) readiness = 'nearing';
-
-  return {
-    ...p,
-    uid: p.id || `prj-${index}`,
-    district: district,
-    units: units,
-    area_sqm: areaSqm,
-    area_sqft: Math.round(areaSqft),
-    avg_unit_sqft: avgSqftPerUnit,
-    prop_type: propType,
-    est_price_min: estMinRupees,
-    est_price_max: estMaxRupees,
-    est_price_str: formatPriceRange(estMinRupees, estMaxRupees),
-    comp_year: compYear || 'N/A',
-    readiness: readiness
-  };
-}
-
-function formatPriceRange(min, max) {
-  const minLakhs = (min / 100000).toFixed(1);
-  const maxLakhs = (max / 100000).toFixed(1);
-
-  if (min >= 10000000) {
-    return `₹${(min / 10000000).toFixed(2)} Cr - ₹${(max / 10000000).toFixed(2)} Cr`;
-  }
-  return `₹${minLakhs} L - ₹${maxLakhs} L`;
+  throw new Error('No data source reachable');
 }
 
 // Populate Filters & Stats Ticker
@@ -173,18 +118,14 @@ function initFiltersAndStats() {
     totalArea += p.area_sqm;
   });
 
-  // Header stats
-  statTotalProjects.textContent = allProjects.length.toLocaleString();
-  statTotalUnits.textContent = totalUnits.toLocaleString();
-  statTotalArea.textContent = `${Math.round(totalArea).toLocaleString()} m²`;
-  statTotalVillages.textContent = villages.size.toLocaleString();
-  
-  favCountEl.textContent = favoriteIds.size;
-  navFavCountEl.textContent = favoriteIds.size;
+  $('stat-total-projects').textContent = allProjects.length.toLocaleString('en-IN');
+  $('stat-total-units').textContent = totalUnits.toLocaleString('en-IN');
+  $('stat-total-area').textContent = `${Math.round(totalArea).toLocaleString('en-IN')} m²`;
+  $('stat-total-villages').textContent = villages.size.toLocaleString('en-IN');
+  updateFavCounts();
 
-  // District Dropdown
   const sortedDistricts = Object.entries(districtCounts).sort((a, b) => b[1] - a[1]);
-  filterDistrict.innerHTML = '<option value="">All Districts (14)</option>';
+  filterDistrict.innerHTML = `<option value="">All Districts (${sortedDistricts.length})</option>`;
   sortedDistricts.forEach(([dist, count]) => {
     const opt = document.createElement('option');
     opt.value = dist;
@@ -200,17 +141,19 @@ function populateVillageDropdown(selectedDistrict = '') {
   const villages = new Set();
 
   allProjects.forEach(p => {
-    if (!selectedDistrict || p.district.toLowerCase() === selectedDistrict.toLowerCase()) {
+    if (!selectedDistrict || p.district === selectedDistrict) {
       if (p.village) villages.add(p.village.trim().toUpperCase());
     }
   });
 
+  const frag = document.createDocumentFragment();
   Array.from(villages).sort().forEach(v => {
     const opt = document.createElement('option');
     opt.value = v;
     opt.textContent = v;
-    filterVillage.appendChild(opt);
+    frag.appendChild(opt);
   });
+  filterVillage.appendChild(frag);
 }
 
 // Main Filtering & Sorting Logic
@@ -224,35 +167,27 @@ function applyFilters() {
 
   filteredProjects = allProjects.filter(p => {
     if (showingFavsOnly && !favoriteIds.has(p.uid)) return false;
-
-    if (selectedDistrict && p.district.toLowerCase() !== selectedDistrict.toLowerCase()) return false;
-
+    if (selectedDistrict && p.district !== selectedDistrict) return false;
     if (selectedVillage && (p.village || '').trim().toUpperCase() !== selectedVillage) return false;
-
     if (selectedType && p.prop_type !== selectedType) return false;
-
     if (selectedReadiness && p.readiness !== selectedReadiness) return false;
 
     if (query) {
-      const matchName = (p.name || '').toLowerCase().includes(query);
-      const matchReg = (p.registration_number || '').toLowerCase().includes(query);
-      const matchPromoter = (p.promoter_name || '').toLowerCase().includes(query);
-      const matchVillage = (p.village || '').toLowerCase().includes(query);
-      const matchPincode = (p.pincode || '').toLowerCase().includes(query);
-      const matchDistrict = (p.district || '').toLowerCase().includes(query);
-      if (!matchName && !matchReg && !matchPromoter && !matchVillage && !matchPincode && !matchDistrict) return false;
+      const haystack = [p.name, p.registration_number, p.promoter_name, p.village, p.pincode, p.district]
+        .map(v => (v || '').toLowerCase());
+      if (!haystack.some(v => v.includes(query))) return false;
     }
-
     return true;
   });
 
-  // Sorting
+  // Missing values always sort last.
+  const nullsLast = (a, b, cmp) => (a == null) - (b == null) || (a == null ? 0 : cmp(a, b));
   filteredProjects.sort((a, b) => {
     if (sortBy === 'units-desc') return b.units - a.units;
-    if (sortBy === 'price-asc') return a.est_price_min - b.est_price_min;
-    if (sortBy === 'price-desc') return b.est_price_min - a.est_price_min;
+    if (sortBy === 'price-asc') return nullsLast(a.est_price_min, b.est_price_min, (x, y) => x - y);
+    if (sortBy === 'price-desc') return nullsLast(a.est_price_min, b.est_price_min, (x, y) => y - x);
     if (sortBy === 'name-asc') return (a.name || '').localeCompare(b.name || '');
-    if (sortBy === 'date-desc') return new Date(b.proposed_completion_date || 0) - new Date(a.proposed_completion_date || 0);
+    if (sortBy === 'date-desc') return nullsLast(a.comp_time, b.comp_time, (x, y) => y - x);
     if (sortBy === 'area-desc') return b.area_sqm - a.area_sqm;
     return 0;
   });
@@ -260,130 +195,166 @@ function applyFilters() {
   renderProjects();
 }
 
-// Render Project Cards
-function renderProjects() {
-  displayedCountEl.textContent = filteredProjects.length.toLocaleString();
-  totalCountEl.textContent = allProjects.length.toLocaleString();
+// Re-render cards without losing the user's place (used after bookmark / compare toggles).
+// Keeps keyboard focus on the same toggle button after the grid re-renders.
+function refreshVisibleCards() {
+  const keep = renderedCount;
+  const active = document.activeElement;
+  const focusSel = active && projectsGrid.contains(active) && active.dataset.id
+    ? `.${active.classList.contains('btn-bookmark') ? 'btn-bookmark' : 'btn-compare-toggle'}[data-id="${CSS.escape(active.dataset.id)}"]`
+    : null;
+  applyFilters();
+  if (keep > renderedCount) renderMore(keep - renderedCount);
+  if (focusSel) projectsGrid.querySelector(focusSel)?.focus();
+}
 
-  if (filteredProjects.length === 0) {
-    projectsGrid.style.display = 'none';
-    emptyState.style.display = 'block';
-    return;
+function debounce(fn, ms) {
+  let t;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
+
+const TYPE_LABELS = { apartment: 'Apartment', villa: 'Gated Villa', plot: 'Plot Layout' };
+
+function readinessBadge(p) {
+  switch (p.readiness) {
+    case 'ready':
+      return `<span class="rera-badge badge-ready">Target ${p.comp_year} (passed)</span>`;
+    case 'nearing':
+      return `<span class="rera-badge badge-nearing">Due ${p.comp_year}</span>`;
+    case 'under_construction':
+      return `<span class="rera-badge badge-uc">UC Target ${p.comp_year}</span>`;
+    default:
+      return `<span class="rera-badge badge-unknown">Date not provided</span>`;
   }
+}
 
-  emptyState.style.display = 'none';
-  projectsGrid.style.display = 'grid';
-  projectsGrid.innerHTML = '';
+function cardHtml(p) {
+  const isFav = favoriteIds.has(p.uid);
+  const isCompared = compareQueue.has(p.uid);
+  const uid = escapeHtml(p.uid);
+  const name = escapeHtml(p.name);
 
-  filteredProjects.forEach(p => {
-    const card = document.createElement('div');
-    card.className = 'project-card';
-
-    const isFav = favoriteIds.has(p.uid);
-    const isCompared = compareQueue.has(p.uid);
-
-    let typeTag = 'Apartment';
-    if (p.prop_type === 'villa') typeTag = 'Gated Villa';
-    else if (p.prop_type === 'plot') typeTag = 'Plot Layout';
-
-    let readinessBadge = `<span class="rera-badge" style="background: rgba(16,185,129,0.15); color: #34d399;">Ready &le; ${p.comp_year}</span>`;
-    if (p.readiness === 'nearing') {
-      readinessBadge = `<span class="rera-badge" style="background: rgba(245,158,11,0.15); color: #fbbf24;">Target ${p.comp_year}</span>`;
-    } else if (p.readiness === 'under_construction') {
-      readinessBadge = `<span class="rera-badge" style="background: rgba(99,102,241,0.15); color: #818cf8;">UC Target ${p.comp_year}</span>`;
-    }
-
-    card.innerHTML = `
+  return `
+    <article class="project-card" aria-labelledby="title-${uid}">
       <div>
         <div class="card-header-bar">
-          <div class="project-title">${escapeHtml(p.name)}</div>
+          <h3 class="project-title" id="title-${uid}">${name}</h3>
           <div class="badge-wrapper">
-            <span class="type-badge">${typeTag}</span>
+            <span class="type-badge">${TYPE_LABELS[p.prop_type]}</span>
           </div>
         </div>
 
         <div class="promoter-info">
-          <i class="fa-solid fa-user-tie" style="color: var(--primary-light);"></i> ${escapeHtml(p.promoter_name || 'Promoter / Developer')}
+          <i class="fa-solid fa-user-tie" style="color: var(--primary-light);" aria-hidden="true"></i> ${escapeHtml(p.promoter_name || 'Promoter not listed')}
         </div>
 
         <div class="price-estimate-banner">
           <div>
-            <div class="price-title"><i class="fa-solid fa-tags"></i> Est. Price Guide</div>
+            <div class="price-title"><i class="fa-solid fa-tags" aria-hidden="true"></i> Est. Price Guide</div>
             <div class="price-val">${p.est_price_str}</div>
           </div>
-          <button class="btn btn-secondary btn-quick-emi" data-price="${p.est_price_min}" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">
-            <i class="fa-solid fa-calculator"></i> EMI
-          </button>
         </div>
 
         <div class="card-details-grid">
           <div class="detail-item">
             <span class="label">Est. Unit Area</span>
-            <span class="val">~${p.avg_unit_sqft.toLocaleString()} sq.ft</span>
+            <span class="val">${p.avg_unit_sqft ? `~${p.avg_unit_sqft.toLocaleString('en-IN')} sq.ft` : 'N/A'}</span>
           </div>
           <div class="detail-item">
             <span class="label">Total Units</span>
-            <span class="val">${p.units.toLocaleString()} Units</span>
+            <span class="val">${p.units ? `${p.units.toLocaleString('en-IN')} Units` : 'N/A'}</span>
           </div>
           <div class="detail-item">
             <span class="label">RERA Status</span>
-            <span class="val" style="color: var(--emerald);"><i class="fa-solid fa-shield-halved"></i> Verified</span>
+            <span class="val" style="color: var(--emerald);"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Registered</span>
           </div>
           <div class="detail-item">
             <span class="label">Completion Stage</span>
-            <span class="val">${readinessBadge}</span>
+            <span class="val">${readinessBadge(p)}</span>
           </div>
         </div>
       </div>
 
       <div class="card-footer">
         <div class="location-tag">
-          <i class="fa-solid fa-location-dot" style="color: var(--rose);"></i> ${escapeHtml(p.village || 'Locality')}, ${escapeHtml(p.district)}
+          <i class="fa-solid fa-location-dot" style="color: var(--rose);" aria-hidden="true"></i> ${escapeHtml(p.village || 'Locality')}, ${escapeHtml(p.district)}
         </div>
 
         <div class="card-actions">
-          <button class="action-icon-btn ${isFav ? 'active-fav' : ''} btn-bookmark" data-id="${p.uid}" title="Save Shortlist">
-            <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart"></i>
+          <button type="button" class="action-icon-btn ${isFav ? 'active-fav' : ''} btn-bookmark" data-id="${uid}"
+            aria-pressed="${isFav}" aria-label="${isFav ? 'Remove' : 'Add'} ${name} ${isFav ? 'from' : 'to'} shortlist" title="Save to shortlist">
+            <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i>
           </button>
-          
-          <button class="action-icon-btn ${isCompared ? 'active-compare' : ''} btn-compare-toggle" data-id="${p.uid}" title="Add to Side-by-Side Compare">
-            <i class="fa-solid fa-code-compare"></i>
+          <button type="button" class="action-icon-btn ${isCompared ? 'active-compare' : ''} btn-compare-toggle" data-id="${uid}"
+            aria-pressed="${isCompared}" aria-label="${isCompared ? 'Remove' : 'Add'} ${name} ${isCompared ? 'from' : 'to'} comparison" title="Add to side-by-side compare">
+            <i class="fa-solid fa-code-compare" aria-hidden="true"></i>
           </button>
-
-          <button class="btn btn-secondary btn-view-details" data-id="${p.uid}" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
-            Dossier <i class="fa-solid fa-chevron-right"></i>
+          <button type="button" class="btn btn-secondary btn-view-details btn-sm" data-id="${uid}" aria-label="View dossier for ${name}">
+            Dossier <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
           </button>
         </div>
       </div>
-    `;
-
-    projectsGrid.appendChild(card);
-  });
+    </article>`;
 }
 
-// Visual Analytics (Chart.js)
+// Render project cards in pages so typing in search stays responsive.
+function renderProjects() {
+  displayedCountEl.textContent = filteredProjects.length.toLocaleString('en-IN');
+  totalCountEl.textContent = allProjects.length.toLocaleString('en-IN');
+  projectsGrid.innerHTML = '';
+  renderedCount = 0;
+
+  if (filteredProjects.length === 0) {
+    projectsGrid.style.display = 'none';
+    emptyState.style.display = 'block';
+    btnLoadMore.hidden = true;
+    return;
+  }
+
+  emptyState.style.display = 'none';
+  projectsGrid.style.display = 'grid';
+  renderMore(PAGE_SIZE);
+}
+
+function renderMore(n) {
+  const next = filteredProjects.slice(renderedCount, renderedCount + n);
+  projectsGrid.insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+  renderedCount += next.length;
+  const remaining = filteredProjects.length - renderedCount;
+  btnLoadMore.hidden = remaining <= 0;
+  if (remaining > 0) {
+    btnLoadMore.textContent = `Show ${Math.min(PAGE_SIZE, remaining)} more (${remaining.toLocaleString('en-IN')} remaining)`;
+  }
+}
+
+// Visual Analytics (Chart.js). Optional: the app works if the CDN is unreachable.
 function initCharts() {
+  if (typeof Chart === 'undefined') {
+    document.querySelector('.charts-grid')?.setAttribute('hidden', '');
+    return;
+  }
+
   const localityCounts = {};
   allProjects.forEach(p => {
     const loc = `${(p.village || 'Other').trim().toUpperCase()} (${p.district})`;
     localityCounts[loc] = (localityCounts[loc] || 0) + 1;
   });
+  const sortedLocalities = Object.entries(localityCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
 
-  const sortedLocalities = Object.entries(localityCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8);
+  const localityCanvas = $('localityChart');
+  localityCanvas.setAttribute('aria-label',
+    'Top localities by project count: ' + sortedLocalities.map(([l, c]) => `${l} ${c}`).join(', '));
 
-  const locLabels = sortedLocalities.map(item => item[0]);
-  const locValues = sortedLocalities.map(item => item[1]);
-
-  const ctxLocality = document.getElementById('localityChart').getContext('2d');
-  localityChart = new Chart(ctxLocality, {
+  new Chart(localityCanvas.getContext('2d'), {
     type: 'bar',
     data: {
-      labels: locLabels,
+      labels: sortedLocalities.map(i => i[0]),
       datasets: [{
         label: 'Projects',
-        data: locValues,
+        data: sortedLocalities.map(i => i[1]),
         backgroundColor: 'rgba(99, 102, 241, 0.75)',
         borderColor: '#818cf8',
         borderWidth: 1,
@@ -401,21 +372,22 @@ function initCharts() {
     }
   });
 
-  let countReady = 0, countNearing = 0, countUC = 0;
-  allProjects.forEach(p => {
-    if (p.readiness === 'ready') countReady++;
-    else if (p.readiness === 'nearing') countNearing++;
-    else countUC++;
-  });
+  const counts = { ready: 0, nearing: 0, under_construction: 0, unknown: 0 };
+  allProjects.forEach(p => { counts[p.readiness]++; });
 
-  const ctxTimeline = document.getElementById('timelineChart').getContext('2d');
-  timelineChart = new Chart(ctxTimeline, {
+  const labels = ['Target date passed', 'Due within 12 months', 'Due later', 'No date provided'];
+  const values = [counts.ready, counts.nearing, counts.under_construction, counts.unknown];
+  const timelineCanvas = $('timelineChart');
+  timelineCanvas.setAttribute('aria-label',
+    'Projects by proposed completion date: ' + labels.map((l, i) => `${l} ${values[i]}`).join(', '));
+
+  new Chart(timelineCanvas.getContext('2d'), {
     type: 'doughnut',
     data: {
-      labels: ['Ready to Move (≤2026)', 'Nearing Completion (2027)', 'Under Construction (2028+)'],
+      labels,
       datasets: [{
-        data: [countReady, countNearing, countUC],
-        backgroundColor: ['#10b981', '#f59e0b', '#6366f1'],
+        data: values,
+        backgroundColor: ['#10b981', '#f59e0b', '#6366f1', '#6b7280'],
         borderWidth: 2,
         borderColor: '#111827'
       }]
@@ -423,53 +395,92 @@ function initCharts() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } }
-      }
+      plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } }
     }
   });
 }
 
+// Modal helpers: focus management, Escape to close, return focus to opener.
+function openModal(overlay) {
+  MODALS.forEach(m => { if (m !== overlay) m.classList.remove('active'); });
+  if (!MODALS.some(m => m.classList.contains('active'))) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
+  overlay.classList.add('active');
+  overlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('modal-open');
+  const focusTarget = overlay.querySelector('.modal-close');
+  if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
+}
+
+function closeModal(overlay) {
+  overlay.classList.remove('active');
+  overlay.setAttribute('aria-hidden', 'true');
+  if (!MODALS.some(m => m.classList.contains('active'))) {
+    document.body.classList.remove('modal-open');
+    if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) lastFocusedBeforeModal.focus();
+    lastFocusedBeforeModal = null;
+  }
+}
+
+function trapFocus(e) {
+  const overlay = MODALS.find(m => m.classList.contains('active'));
+  if (!overlay || e.key !== 'Tab') return;
+  const focusables = overlay.querySelectorAll('a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])');
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2500);
+}
+
 // Detailed Project Dossier Modal View
 function showProjectDetails(uid) {
-  const p = allProjects.find(item => item.uid === uid);
+  const p = projectById.get(uid);
   if (!p) return;
 
   const isFav = favoriteIds.has(p.uid);
   const noteText = buyerNotes[p.uid] || '';
+  const mobile = normaliseMobile(p.promoter_mobile);
+  const email = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(p.promoter_email || '') ? p.promoter_email : null;
+  const uidAttr = escapeHtml(p.uid);
 
-  // Formatted pre-filled WhatsApp message
-  const waMsg = encodeURIComponent(
-    `Hello ${p.promoter_name || 'Developer'}, I found your RERA registered project "${p.name}" (Reg No: ${p.registration_number}) on Firofame Home Buyer Portal. I would like to inquire about unit availability and pricing.`
-  );
+  const inquiry = `Hello ${p.promoter_name || 'Developer'}, I found your RERA registered project "${p.name}" (Reg No: ${p.registration_number}) on Firofame Home Buyer Portal. I would like to inquire about unit availability and pricing.`;
+  const waMsg = encodeURIComponent(inquiry);
+  const location = [p.village, p.street].filter(Boolean).map(escapeHtml).join(', ');
 
   modalBody.innerHTML = `
     <div style="margin-bottom: 1.25rem;">
-      <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
-        <span class="rera-badge"><i class="fa-solid fa-shield-halved"></i> ${escapeHtml(p.registration_number || 'K-RERA Registered')}</span>
+      <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap;">
+        <span class="rera-badge"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> ${escapeHtml(p.registration_number || 'Reg No not listed')}</span>
         <span class="type-badge">${p.prop_type.toUpperCase()}</span>
       </div>
-      <h2 class="modal-header-title">${escapeHtml(p.name)}</h2>
+      <h2 class="modal-header-title" id="modal-title">${escapeHtml(p.name)}</h2>
       <p style="color: var(--text-muted); font-size: 0.9rem;">
-        <i class="fa-solid fa-location-dot" style="color: var(--rose);"></i> ${escapeHtml(p.village || 'Locality')}, ${escapeHtml(p.street || '')}, ${escapeHtml(p.district)} District (PIN: ${p.pincode || 'N/A'})
+        <i class="fa-solid fa-location-dot" style="color: var(--rose);" aria-hidden="true"></i> ${location ? location + ', ' : ''}${escapeHtml(p.district)} District (PIN: ${escapeHtml(p.pincode || 'N/A')})
       </p>
     </div>
 
-    <!-- Est Price & Buyer Summary Banner -->
     <div class="price-estimate-banner" style="padding: 1rem;">
       <div>
         <div class="price-title">Est. Price Bracket</div>
         <div class="price-val" style="font-size: 1.5rem;">${p.est_price_str}</div>
-        <div style="font-size: 0.78rem; color: var(--text-muted);">Avg. Unit Size: ~${p.avg_unit_sqft.toLocaleString()} sq.ft</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted);">
+          ${p.avg_unit_sqft ? `Avg. Unit Size: ~${p.avg_unit_sqft.toLocaleString('en-IN')} sq.ft · ` : ''}Heuristic from district ₹/sq.ft benchmarks, not a quoted price.
+        </div>
       </div>
-      <button class="btn btn-emerald" onclick="openEmiCalculatorWithPrice(${p.est_price_min})">
-        <i class="fa-solid fa-calculator"></i> Calculate EMI
-      </button>
     </div>
 
-    <!-- Promoter & Contact Dossier -->
     <div class="modal-section">
-      <div class="modal-section-title"><i class="fa-solid fa-user-shield"></i> Promoter & Developer Dossier</div>
+      <h3 class="modal-section-title"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> Promoter & Developer Dossier</h3>
       <div class="card-details-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
         <div class="detail-item">
           <span class="label">Developer / Promoter</span>
@@ -481,418 +492,330 @@ function showProjectDetails(uid) {
         </div>
         <div class="detail-item">
           <span class="label">Phone / Mobile</span>
-          <span class="val">${p.promoter_mobile ? `<a href="tel:${p.promoter_mobile}" style="color: var(--emerald);">${escapeHtml(p.promoter_mobile)}</a>` : 'N/A'}</span>
+          <span class="val">${mobile ? `<a href="tel:+91${mobile}" style="color: var(--emerald);">${mobile}</a>` : escapeHtml(p.promoter_mobile || 'N/A')}</span>
         </div>
         <div class="detail-item">
           <span class="label">Official Email</span>
-          <span class="val">${p.promoter_email ? `<a href="mailto:${p.promoter_email}" style="color: var(--primary-light);">${escapeHtml(p.promoter_email)}</a>` : 'N/A'}</span>
+          <span class="val">${email ? `<a href="mailto:${escapeHtml(email)}" style="color: var(--primary-light);">${escapeHtml(email)}</a>` : escapeHtml(p.promoter_email || 'N/A')}</span>
         </div>
       </div>
 
-      <!-- Quick Action Buyer Contact Launcher -->
       <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
-        ${p.promoter_mobile ? `
-          <a href="https://wa.me/91${p.promoter_mobile.replace(/\D/g,'')}?text=${waMsg}" target="_blank" class="btn btn-emerald" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">
-            <i class="fa-brands fa-whatsapp"></i> Inquire on WhatsApp
+        ${mobile ? `
+          <a href="https://wa.me/91${mobile}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm">
+            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Inquire on WhatsApp
           </a>
-          <a href="tel:${p.promoter_mobile}" class="btn btn-secondary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">
-            <i class="fa-solid fa-phone"></i> Call Developer
+          <a href="tel:+91${mobile}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-phone" aria-hidden="true"></i> Call Developer
           </a>
         ` : ''}
-        ${p.promoter_email ? `
-          <a href="mailto:${p.promoter_email}?subject=Inquiry%20regarding%20${encodeURIComponent(p.name)}&body=${waMsg}" class="btn btn-secondary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">
-            <i class="fa-solid fa-envelope"></i> Send Email
+        ${email ? `
+          <a href="mailto:${escapeHtml(email)}?subject=${encodeURIComponent('Inquiry regarding ' + p.name)}&body=${waMsg}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-envelope" aria-hidden="true"></i> Send Email
           </a>
         ` : ''}
       </div>
     </div>
 
-    <!-- Specs Dossier -->
     <div class="modal-section">
-      <div class="modal-section-title"><i class="fa-solid fa-layer-group"></i> Project Development Specs</div>
+      <h3 class="modal-section-title"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Project Development Specs</h3>
       <div class="card-details-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
         <div class="detail-item">
           <span class="label">Proposed Completion</span>
-          <span class="val">${p.proposed_completion_date ? p.proposed_completion_date.split(' ')[0] : 'N/A'}</span>
+          <span class="val">${formatReraDate(p.proposed_completion_date)}</span>
         </div>
         <div class="detail-item">
           <span class="label">Project Start Date</span>
-          <span class="val">${p.project_start_date ? p.project_start_date.split(' ')[0] : 'N/A'}</span>
+          <span class="val">${formatReraDate(p.project_start_date)}</span>
         </div>
         <div class="detail-item">
           <span class="label">Total Approved Units</span>
-          <span class="val">${p.units.toLocaleString()} Units</span>
+          <span class="val">${p.units ? `${p.units.toLocaleString('en-IN')} Units` : 'N/A'}</span>
         </div>
         <div class="detail-item">
           <span class="label">Total Floor Area</span>
-          <span class="val">${p.area_sqm ? `${Math.round(p.area_sqm).toLocaleString()} m²` : 'N/A'}</span>
+          <span class="val">${p.area_sqm ? `${Math.round(p.area_sqm).toLocaleString('en-IN')} m²` : 'N/A'}</span>
         </div>
         <div class="detail-item">
           <span class="label">Buildings Count</span>
-          <span class="val">${p.buildings_count || 'N/A'}</span>
+          <span class="val">${escapeHtml(p.buildings_count || 'N/A')}</span>
         </div>
       </div>
     </div>
 
-    <!-- Personal Buyer Notes -->
     <div class="modal-section">
-      <div class="modal-section-title"><i class="fa-solid fa-pen-to-square"></i> My Buyer Notes & Inspection Log</div>
-      <textarea id="modal-note-input" class="calc-input" style="height: 75px; font-size: 0.88rem;" placeholder="Add private notes (e.g., 'Visited on Sunday', 'Spoke with agent, 3BHK pricing quoted at ₹65L')...">${escapeHtml(noteText)}</textarea>
-      <button class="btn btn-secondary" onclick="saveBuyerNote('${p.uid}')" style="margin-top: 0.5rem; padding: 0.35rem 0.75rem; font-size: 0.8rem;">
-        <i class="fa-solid fa-floppy-disk"></i> Save Personal Note
+      <h3 class="modal-section-title"><label for="modal-note-input"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> My Buyer Notes & Inspection Log</label></h3>
+      <textarea id="modal-note-input" class="calc-input" style="height: 75px; font-size: 0.88rem;" placeholder="Add private notes (stored only in this browser)...">${escapeHtml(noteText)}</textarea>
+      <button type="button" class="btn btn-secondary btn-save-note btn-sm" data-id="${uidAttr}" style="margin-top: 0.5rem;">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Personal Note
       </button>
     </div>
 
-    <!-- Bottom Actions -->
     <div style="margin-top: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-      <button class="btn btn-secondary modal-fav-toggle" data-id="${p.uid}">
-        <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart" style="color: var(--rose);"></i> ${isFav ? 'Remove Shortlist' : 'Add to Shortlist'}
+      <button type="button" class="btn btn-secondary modal-fav-toggle" data-id="${uidAttr}" aria-pressed="${isFav}">
+        <i class="fa-${isFav ? 'solid' : 'regular'} fa-heart" style="color: var(--rose);" aria-hidden="true"></i> ${isFav ? 'Remove from Shortlist' : 'Add to Shortlist'}
       </button>
-      <button class="btn btn-secondary" onclick="navigator.clipboard.writeText('${p.registration_number}'); alert('Copied RERA Reg No to Clipboard!');">
-        <i class="fa-regular fa-copy"></i> Copy Reg No
-      </button>
+      ${p.registration_number ? `
+      <button type="button" class="btn btn-secondary btn-copy-reg" data-reg="${escapeHtml(p.registration_number)}">
+        <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy Reg No
+      </button>` : ''}
     </div>
   `;
 
-  modalOverlay.classList.add('active');
+  if (!modalOverlay.classList.contains('active')) openModal(modalOverlay);
 }
 
 function saveBuyerNote(uid) {
-  const noteInput = document.getElementById('modal-note-input');
-  if (noteInput) {
-    buyerNotes[uid] = noteInput.value.trim();
-    localStorage.setItem('firofame_notes', JSON.stringify(buyerNotes));
-    alert('Buyer note saved successfully!');
+  const noteInput = $('modal-note-input');
+  if (!noteInput) return;
+  const text = noteInput.value.trim();
+  if (text) buyerNotes[uid] = text;
+  else delete buyerNotes[uid];
+  writeStorage('firofame_notes', buyerNotes);
+  showToast('Note saved in this browser.');
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(`Copied ${text}`);
+  } catch {
+    showToast('Copy failed — select the text manually.');
   }
 }
 
-// Side-by-Side Property Comparison Dock Engine
+// Side-by-Side Property Comparison
 function toggleCompare(uid) {
   if (compareQueue.has(uid)) {
     compareQueue.delete(uid);
   } else {
     if (compareQueue.size >= 3) {
-      alert('You can compare a maximum of 3 properties simultaneously.');
+      showToast('You can compare a maximum of 3 properties.');
       return;
     }
     compareQueue.add(uid);
   }
   updateCompareDock();
-  applyFilters();
+  refreshVisibleCards();
 }
 
 function updateCompareDock() {
-  compareCountDock.textContent = compareQueue.size;
+  $('compare-count-dock').textContent = compareQueue.size;
 
-  if (compareQueue.size > 0) {
-    compareDock.classList.add('visible');
-    dockItems.innerHTML = '';
-
-    compareQueue.forEach(uid => {
-      const p = allProjects.find(item => item.uid === uid);
-      if (!p) return;
-
-      const chip = document.createElement('div');
-      chip.className = 'dock-item-chip';
-      chip.innerHTML = `
-        <span>${escapeHtml(p.name.substring(0, 18))}...</span>
-        <button onclick="toggleCompare('${p.uid}')"><i class="fa-solid fa-xmark"></i></button>
-      `;
-      dockItems.appendChild(chip);
-    });
-  } else {
+  if (compareQueue.size === 0) {
     compareDock.classList.remove('visible');
+    dockItems.innerHTML = '';
+    return;
   }
+
+  compareDock.classList.add('visible');
+  dockItems.innerHTML = [...compareQueue].map(uid => {
+    const p = projectById.get(uid);
+    if (!p) return '';
+    const name = p.name || '';
+    const short = name.length > 18 ? name.slice(0, 18) + '…' : name;
+    return `
+      <div class="dock-item-chip">
+        <span title="${escapeHtml(name)}">${escapeHtml(short)}</span>
+        <button type="button" class="btn-dock-remove" data-id="${escapeHtml(uid)}" aria-label="Remove ${escapeHtml(name)} from comparison">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>`;
+  }).join('');
 }
 
 function renderComparisonMatrix() {
-  if (compareQueue.size === 0) return;
+  const items = [...compareQueue].map(uid => projectById.get(uid)).filter(Boolean);
+  if (items.length === 0) return;
 
-  const items = Array.from(compareQueue).map(uid => allProjects.find(p => p.uid === uid)).filter(Boolean);
+  const row = (label, fn) => `<tr><th scope="row">${label}</th>${items.map(p => `<td>${fn(p)}</td>`).join('')}</tr>`;
 
-  let html = `
+  compareMatrixContainer.innerHTML = `
     <table class="compare-table">
+      <caption class="sr-only">Side-by-side comparison of ${items.length} projects</caption>
       <thead>
         <tr>
-          <th>Metric / Feature</th>
-          ${items.map(p => `<th>${escapeHtml(p.name)}</th>`).join('')}
+          <th scope="col">Metric / Feature</th>
+          ${items.map(p => `<th scope="col">${escapeHtml(p.name)}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
-        <tr>
-          <td><strong>Locality & District</strong></td>
-          ${items.map(p => `<td>${escapeHtml(p.village || 'Locality')}, ${escapeHtml(p.district)}</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Est. Price Guide</strong></td>
-          ${items.map(p => `<td style="color: var(--amber); font-weight: 700;">${p.est_price_str}</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Avg. Unit Size</strong></td>
-          ${items.map(p => `<td>~${p.avg_unit_sqft.toLocaleString()} sq.ft</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Total Units</strong></td>
-          ${items.map(p => `<td>${p.units.toLocaleString()} Units</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Completion Target</strong></td>
-          ${items.map(p => `<td>${p.comp_year}</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Promoter / Developer</strong></td>
-          ${items.map(p => `<td>${escapeHtml(p.promoter_name || 'N/A')}</td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>RERA Registration</strong></td>
-          ${items.map(p => `<td><span class="rera-badge">${p.registration_number || 'Verified'}</span></td>`).join('')}
-        </tr>
-        <tr>
-          <td><strong>Action</strong></td>
-          ${items.map(p => `
-            <td>
-              <button class="btn btn-emerald" onclick="openEmiCalculatorWithPrice(${p.est_price_min})" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;">
-                <i class="fa-solid fa-calculator"></i> EMI
-              </button>
-            </td>
-          `).join('')}
-        </tr>
+        ${row('Locality & District', p => `${escapeHtml(p.village || 'Locality')}, ${escapeHtml(p.district)}`)}
+        ${row('Est. Price Guide', p => `<span style="color: var(--amber); font-weight: 700;">${p.est_price_str}</span>`)}
+        ${row('Avg. Unit Size', p => p.avg_unit_sqft ? `~${p.avg_unit_sqft.toLocaleString('en-IN')} sq.ft` : 'N/A')}
+        ${row('Total Units', p => p.units ? `${p.units.toLocaleString('en-IN')} Units` : 'N/A')}
+        ${row('Proposed Completion', p => formatReraDate(p.proposed_completion_date))}
+        ${row('Promoter / Developer', p => escapeHtml(p.promoter_name || 'N/A'))}
+        ${row('RERA Registration', p => `<span class="rera-badge">${escapeHtml(p.registration_number || 'N/A')}</span>`)}
       </tbody>
     </table>
   `;
 
-  compareMatrixContainer.innerHTML = html;
-  compareModalOverlay.classList.add('active');
+  openModal(compareModalOverlay);
 }
 
-// Loan EMI Calculator Logic
-function initEmiCalculator() {
-  const priceInput = document.getElementById('calc-price');
-  const downpayInput = document.getElementById('calc-downpay-pct');
-  const rateInput = document.getElementById('calc-rate');
-  const tenureInput = document.getElementById('calc-tenure');
 
-  const updateEmi = () => {
-    const price = parseFloat(priceInput.value) || 0;
-    const downPct = parseFloat(downpayInput.value) || 0;
-    const annualRate = parseFloat(rateInput.value) || 0;
-    const years = parseFloat(tenureInput.value) || 1;
+function setFavView(favOnly) {
+  showingFavsOnly = favOnly;
+  btnShowFavs.classList.toggle('btn-secondary', !favOnly);
+  btnShowAll.classList.toggle('btn-secondary', favOnly);
+  btnShowFavs.setAttribute('aria-pressed', String(favOnly));
+  btnShowAll.setAttribute('aria-pressed', String(!favOnly));
+  applyFilters();
+}
 
-    const loanAmt = price * (1 - downPct / 100);
-    const monthlyRate = (annualRate / 12) / 100;
-    const totalMonths = years * 12;
-
-    let emi = 0;
-    if (monthlyRate > 0) {
-      emi = loanAmt * (monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) / (Math.pow(1 + monthlyRate, totalMonths) - 1);
-    } else {
-      emi = loanAmt / totalMonths;
-    }
-
-    const totalPayable = emi * totalMonths;
-    const totalInterest = Math.max(0, totalPayable - loanAmt);
-
-    document.getElementById('calc-emi-display').textContent = `₹${Math.round(emi).toLocaleString()} / mo`;
-    document.getElementById('calc-loan-amt').textContent = `₹${Math.round(loanAmt).toLocaleString()}`;
-    document.getElementById('calc-total-interest').textContent = `₹${Math.round(totalInterest).toLocaleString()}`;
-  };
-
-  [priceInput, downpayInput, rateInput, tenureInput].forEach(inp => {
-    if (inp) inp.addEventListener('input', updateEmi);
+function setActivePill(key) {
+  document.querySelectorAll('.quick-pills .pill').forEach(p => {
+    const on = p.dataset.pill === key;
+    p.classList.toggle('active', on);
+    p.setAttribute('aria-pressed', String(on));
   });
-
-  updateEmi();
 }
 
-function openEmiCalculatorWithPrice(price) {
-  const priceInput = document.getElementById('calc-price');
-  if (priceInput && price) {
-    priceInput.value = Math.round(price);
-    initEmiCalculator();
-  }
-  if (modalOverlay) modalOverlay.classList.remove('active');
-  if (compareModalOverlay) compareModalOverlay.classList.remove('active');
-  calcModalOverlay.classList.add('active');
-}
-
-// Event Listeners setup
+// Event Listeners
 function setupEventListeners() {
-  searchInput.addEventListener('input', applyFilters);
+  const debouncedFilter = debounce(applyFilters, 150);
+  searchInput.addEventListener('input', () => { setActivePill(null); debouncedFilter(); });
 
   filterDistrict.addEventListener('change', (e) => {
+    setActivePill(null);
     populateVillageDropdown(e.target.value);
     applyFilters();
   });
 
-  filterVillage.addEventListener('change', applyFilters);
-  filterType.addEventListener('change', applyFilters);
-  filterReadiness.addEventListener('change', applyFilters);
+  [filterVillage, filterType, filterReadiness].forEach(el => el.addEventListener('change', () => {
+    setActivePill(null);
+    applyFilters();
+  }));
   sortBySelect.addEventListener('change', applyFilters);
 
-  // Quick Filter Tag Pills
+  btnLoadMore.addEventListener('click', () => renderMore(PAGE_SIZE));
+
+  const PILL_FILTERS = {
+    tvm: { district: 'Thiruvananthapuram' },
+    kochi: { district: 'Ernakulam' },
+    thrissur: { district: 'Thrissur' },
+    kozhikode: { district: 'Kozhikode' },
+    ready: { readiness: 'ready' },
+    villas: { type: 'villa' }
+  };
+
   document.querySelectorAll('.quick-pills .pill').forEach(pill => {
     pill.addEventListener('click', () => {
-      document.querySelectorAll('.quick-pills .pill').forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-
-      const pillKey = pill.dataset.pill;
-      filterDistrict.value = '';
-      filterType.value = '';
-      filterReadiness.value = '';
+      const f = PILL_FILTERS[pill.dataset.pill] || {};
+      setActivePill(pill.dataset.pill);
+      filterDistrict.value = f.district || '';
+      filterType.value = f.type || '';
+      filterReadiness.value = f.readiness || '';
       searchInput.value = '';
-
-      if (pillKey === 'tvm') filterDistrict.value = 'Thiruvananthapuram';
-      else if (pillKey === 'kochi') filterDistrict.value = 'Ernakulam';
-      else if (pillKey === 'thrissur') filterDistrict.value = 'Thrissur';
-      else if (pillKey === 'kozhikode') filterDistrict.value = 'Kozhikode';
-      else if (pillKey === 'ready') filterReadiness.value = 'ready';
-      else if (pillKey === 'villas') filterType.value = 'villa';
-
       populateVillageDropdown(filterDistrict.value);
-      applyFilters();
+      if (pill.dataset.pill === 'all') setFavView(false);
+      else applyFilters();
     });
   });
 
-  btnShowAll.addEventListener('click', () => {
-    showingFavsOnly = false;
-    btnShowAll.classList.remove('btn-secondary');
-    btnShowFavs.classList.add('btn-secondary');
-    applyFilters();
-  });
+  btnShowAll.addEventListener('click', () => setFavView(false));
+  btnShowFavs.addEventListener('click', () => setFavView(true));
+  [$('nav-btn-bookmarks'), $('tool-btn-shortlist')].forEach(btn => btn.addEventListener('click', () => {
+    setFavView(true);
+    $('results-heading').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
 
-  btnShowFavs.addEventListener('click', () => {
-    showingFavsOnly = true;
-    btnShowFavs.classList.remove('btn-secondary');
-    btnShowAll.classList.add('btn-secondary');
-    applyFilters();
-  });
-
-  navBtnBookmarks.addEventListener('click', () => {
-    showingFavsOnly = true;
-    btnShowFavs.classList.remove('btn-secondary');
-    btnShowAll.classList.add('btn-secondary');
-    applyFilters();
-  });
-
-  toolBtnShortlist.addEventListener('click', () => {
-    showingFavsOnly = true;
-    btnShowFavs.classList.remove('btn-secondary');
-    btnShowAll.classList.add('btn-secondary');
-    applyFilters();
-  });
-
-  // Card click Delegation
+  // Card click delegation
   projectsGrid.addEventListener('click', e => {
-    const detailsBtn = e.target.closest('.btn-view-details');
-    if (detailsBtn) {
-      showProjectDetails(detailsBtn.dataset.id);
-      return;
-    }
-
-    const bookmarkBtn = e.target.closest('.btn-bookmark');
-    if (bookmarkBtn) {
-      toggleFavorite(bookmarkBtn.dataset.id);
-      return;
-    }
-
-    const compareBtn = e.target.closest('.btn-compare-toggle');
-    if (compareBtn) {
-      toggleCompare(compareBtn.dataset.id);
-      return;
-    }
-
-    const emiBtn = e.target.closest('.btn-quick-emi');
-    if (emiBtn) {
-      openEmiCalculatorWithPrice(parseFloat(emiBtn.dataset.price));
-      return;
-    }
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.classList.contains('btn-view-details')) showProjectDetails(btn.dataset.id);
+    else if (btn.classList.contains('btn-bookmark')) toggleFavorite(btn.dataset.id);
+    else if (btn.classList.contains('btn-compare-toggle')) toggleCompare(btn.dataset.id);
   });
 
-  // Compare Dock Actions
-  btnLaunchCompare.addEventListener('click', renderComparisonMatrix);
-  btnClearCompare.addEventListener('click', () => {
+  dockItems.addEventListener('click', e => {
+    const btn = e.target.closest('.btn-dock-remove');
+    if (btn) toggleCompare(btn.dataset.id);
+  });
+
+  $('btn-launch-compare').addEventListener('click', renderComparisonMatrix);
+  $('btn-clear-compare').addEventListener('click', () => {
     compareQueue.clear();
     updateCompareDock();
-    applyFilters();
+    refreshVisibleCards();
   });
-  toolBtnCompare.addEventListener('click', () => {
+  $('tool-btn-compare').addEventListener('click', () => {
     if (compareQueue.size === 0) {
-      alert('Please select at least 1 or 2 properties using the comparison icon (⇄) on project cards first.');
+      showToast('Select projects with the compare (⇄) button on cards first.');
       return;
     }
     renderComparisonMatrix();
   });
 
-  // Tool / Nav Modals
-  navBtnCalc.addEventListener('click', () => calcModalOverlay.classList.add('active'));
-  toolBtnEmi.addEventListener('click', () => calcModalOverlay.classList.add('active'));
-  calcModalClose.addEventListener('click', () => calcModalOverlay.classList.remove('active'));
+  [$('nav-btn-checklist'), $('tool-btn-checklist')].forEach(b => b.addEventListener('click', () => openModal(checklistModalOverlay)));
 
-  navBtnChecklist.addEventListener('click', () => checklistModalOverlay.classList.add('active'));
-  toolBtnChecklist.addEventListener('click', () => checklistModalOverlay.classList.add('active'));
-  checklistModalClose.addEventListener('click', () => checklistModalOverlay.classList.remove('active'));
-
-  compareModalClose.addEventListener('click', () => compareModalOverlay.classList.remove('active'));
-
-  // Detail Modal interactions
-  modalClose.addEventListener('click', () => modalOverlay.classList.remove('active'));
-  modalOverlay.addEventListener('click', e => {
-    if (e.target === modalOverlay) modalOverlay.classList.remove('active');
+  // Close buttons, backdrop click and in-modal actions for every modal
+  MODALS.forEach(overlay => {
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay || e.target.closest('.modal-close')) {
+        closeModal(overlay);
+        return;
+      }
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.classList.contains('modal-fav-toggle')) {
+        toggleFavorite(btn.dataset.id);
+        showProjectDetails(btn.dataset.id);
+        modalOverlay.querySelector('.modal-fav-toggle')?.focus();
+      } else if (btn.classList.contains('btn-save-note')) saveBuyerNote(btn.dataset.id);
+      else if (btn.classList.contains('btn-copy-reg')) copyText(btn.dataset.reg);
+    });
   });
 
-  document.addEventListener('click', e => {
-    const favToggle = e.target.closest('.modal-fav-toggle');
-    if (favToggle) {
-      const pid = favToggle.dataset.id;
-      toggleFavorite(pid);
-      showProjectDetails(pid);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const open = MODALS.find(m => m.classList.contains('active'));
+      if (open) closeModal(open);
     }
+    trapFocus(e);
   });
 
-  // CSV Export
-  btnExportCsv.addEventListener('click', () => {
-    if (filteredProjects.length === 0) return alert("No projects to export.");
+  // Exports
+  $('btn-export-csv').addEventListener('click', () => {
+    if (filteredProjects.length === 0) return showToast('No projects to export.');
     const fields = ['name', 'district', 'village', 'registration_number', 'promoter_name', 'units', 'est_price_str', 'comp_year', 'promoter_mobile', 'promoter_email'];
-    const escapeCsv = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
     const rows = [
       fields.join(','),
       ...filteredProjects.map(r => fields.map(h => escapeCsv(r[h])).join(','))
     ];
-    downloadFile(rows.join('\n'), 'kerala_rera_home_buyer_shortlist.csv', 'text/csv');
+    // BOM so Excel renders ₹ correctly.
+    downloadFile('﻿' + rows.join('\r\n'), 'kerala_rera_home_buyer_shortlist.csv', 'text/csv;charset=utf-8');
   });
 
-  // JSON Export
-  btnExportJson.addEventListener('click', () => {
-    if (filteredProjects.length === 0) return alert("No projects to export.");
+  $('btn-export-json').addEventListener('click', () => {
+    if (filteredProjects.length === 0) return showToast('No projects to export.');
     downloadFile(JSON.stringify(filteredProjects, null, 2), 'kerala_rera_home_buyer_shortlist.json', 'application/json');
   });
 }
 
-function toggleFavorite(id) {
-  if (favoriteIds.has(id)) {
-    favoriteIds.delete(id);
-  } else {
-    favoriteIds.add(id);
-  }
-  localStorage.setItem('firofame_favs', JSON.stringify(Array.from(favoriteIds)));
+function updateFavCounts() {
   favCountEl.textContent = favoriteIds.size;
   navFavCountEl.textContent = favoriteIds.size;
-  applyFilters();
+}
+
+function toggleFavorite(id) {
+  if (favoriteIds.has(id)) favoriteIds.delete(id);
+  else favoriteIds.add(id);
+  writeStorage('firofame_favs', [...favoriteIds]);
+  updateFavCounts();
+  refreshVisibleCards();
 }
 
 function downloadFile(content, fileName, contentType) {
   const a = document.createElement('a');
-  const file = new Blob([content], { type: contentType });
-  a.href = URL.createObjectURL(file);
+  a.href = URL.createObjectURL(new Blob([content], { type: contentType }));
   a.download = fileName;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  a.remove();
+  // Revoking synchronously can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
