@@ -4,28 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Firofame Home Buyer Portal - Verified Kerala RERA Real Estate Decision Engine</title>
-  <meta name="description" content="Explore, compare, and analyze 1,650+ RERA-registered real estate projects across Kerala. Price estimates, EMI calculator, developer risk scorecards, and side-by-side property comparison.">
+  <meta name="description" content="Explore, compare, and analyze 1,650+ RERA-registered real estate projects across Kerala. Indicative price guides, EMI calculator, promoter details, and side-by-side property comparison.">
   
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>
+  <script src="lib.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
+  <a href="#search-input" class="skip-link">Skip to search</a>
 
   <div class="container">
     <!-- Navbar -->
     <header class="navbar">
       <div class="logo">
-        <div class="logo-icon"><i class="fa-solid fa-house-chimney-window"></i></div>
+        <div class="logo-icon" aria-hidden="true"><i class="fa-solid fa-house-chimney-window" aria-hidden="true"></i></div>
         <div class="logo-text">
           <h1>Firofame Home Buyer Portal</h1>
-          <p>Official Kerala RERA Verified Real Estate Decision Engine</p>
+          <p>Kerala RERA Registered Projects Decision Engine</p>
         </div>
       </div>
       <div class="nav-actions">
-        <button id="nav-btn-calc" class="btn btn-secondary"><i class="fa-solid fa-calculator"></i> EMI Calculator</button>
-        <button id="nav-btn-checklist" class="btn btn-secondary"><i class="fa-solid fa-clipboard-check"></i> Buyer Checklist</button>
-        <button id="nav-btn-bookmarks" class="btn btn-amber"><i class="fa-solid fa-heart"></i> Shortlist (<span id="nav-fav-count">0</span>)</button>
+        <button type="button" id="nav-btn-calc" class="btn btn-secondary"><i class="fa-solid fa-calculator" aria-hidden="true"></i> EMI Calculator</button>
+        <button type="button" id="nav-btn-checklist" class="btn btn-secondary"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Buyer Checklist</button>
+        <button type="button" id="nav-btn-bookmarks" class="btn btn-amber"><i class="fa-solid fa-heart" aria-hidden="true"></i> Shortlist (<span id="nav-fav-count">0</span>)</button>
       </div>
     </header>
 
@@ -33,31 +36,31 @@
     <section class="hero-banner">
       <div class="hero-overlay">
         <div class="hero-content">
-          <div class="hero-tag"><i class="fa-solid fa-shield-halved"></i> 100% K-RERA Verified Data</div>
+          <div class="hero-tag"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Sourced from K-RERA Registrations</div>
           <h2 class="hero-title">Find Your Verified <span>Dream Home</span> in Kerala</h2>
-          <p class="hero-subtitle">Make confident real estate decisions. Explore 1,650+ registered projects across all 14 districts in Kerala with price bracket estimates, developer background checks, and mortgage affordability tools.</p>
+          <p class="hero-subtitle">Make confident real estate decisions. Explore 1,650+ registered projects across all 14 districts in Kerala with indicative price brackets, promoter details, and mortgage affordability tools.</p>
         </div>
 
         <!-- Stats Ticker -->
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">Total RERA Projects</div>
-            <div class="stat-value" id="stat-total-projects">1,650</div>
-            <div class="stat-subtext"><i class="fa-solid fa-circle-check"></i> Verified Registrations</div>
+            <div class="stat-value" id="stat-total-projects">–</div>
+            <div class="stat-subtext"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> K-RERA Registrations</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Residential Units</div>
-            <div class="stat-value" id="stat-total-units">0</div>
+            <div class="stat-value" id="stat-total-units">–</div>
             <div class="stat-subtext">Apartments, Villas & Plots</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Total Floor Area</div>
-            <div class="stat-value" id="stat-total-area">0 m²</div>
+            <div class="stat-value" id="stat-total-area">–</div>
             <div class="stat-subtext">Approved Construction</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Covered Localities</div>
-            <div class="stat-value" id="stat-total-villages">0</div>
+            <div class="stat-value" id="stat-total-villages">–</div>
             <div class="stat-subtext">Villages & Panchayaths</div>
           </div>
         </div>
@@ -65,68 +68,68 @@
     </section>
 
     <!-- Buyer Tools Ribbon -->
-    <div class="buyer-tools-ribbon">
-      <button class="tool-badge-btn" id="tool-btn-emi">
-        <div class="tool-icon purple"><i class="fa-solid fa-calculator"></i></div>
+    <nav class="buyer-tools-ribbon" aria-label="Buyer tools">
+      <button type="button" class="tool-badge-btn" id="tool-btn-emi">
+        <div class="tool-icon purple"><i class="fa-solid fa-calculator" aria-hidden="true"></i></div>
         <div class="tool-info">
           <div class="title">Mortgage & EMI Calculator</div>
           <div class="desc">Calculate monthly payments & loan tenure</div>
         </div>
       </button>
 
-      <button class="tool-badge-btn" id="tool-btn-compare">
-        <div class="tool-icon emerald"><i class="fa-solid fa-code-compare"></i></div>
+      <button type="button" class="tool-badge-btn" id="tool-btn-compare">
+        <div class="tool-icon emerald"><i class="fa-solid fa-code-compare" aria-hidden="true"></i></div>
         <div class="tool-info">
           <div class="title">Side-by-Side Comparison</div>
           <div class="desc">Compare specs of up to 3 projects</div>
         </div>
       </button>
 
-      <button class="tool-badge-btn" id="tool-btn-checklist">
-        <div class="tool-icon amber"><i class="fa-solid fa-list-check"></i></div>
+      <button type="button" class="tool-badge-btn" id="tool-btn-checklist">
+        <div class="tool-icon amber"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div>
         <div class="tool-info">
           <div class="title">RERA Due Diligence</div>
           <div class="desc">Essential legal & title verification checklist</div>
         </div>
       </button>
 
-      <button class="tool-badge-btn" id="tool-btn-shortlist">
-        <div class="tool-icon rose"><i class="fa-solid fa-heart"></i></div>
+      <button type="button" class="tool-badge-btn" id="tool-btn-shortlist">
+        <div class="tool-icon rose"><i class="fa-solid fa-heart" aria-hidden="true"></i></div>
         <div class="tool-info">
           <div class="title">My Saved Shortlist</div>
           <div class="desc">View bookmarked homes & buyer notes</div>
         </div>
       </button>
-    </div>
+    </nav>
 
     <!-- Filter Controls Card -->
-    <section class="controls-card">
+    <section class="controls-card" aria-label="Search and filters">
       <div class="search-bar-row">
         <div class="search-input-wrapper">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
-          <input type="text" id="search-input" class="search-input" placeholder="Search by Project Name, Developer/Promoter, Locality, RERA Reg No, or Pincode...">
+          <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+          <input type="search" id="search-input" aria-label="Search projects" class="search-input" placeholder="Search by Project Name, Developer/Promoter, Locality, RERA Reg No, or Pincode...">
         </div>
-        <button id="btn-export-csv" class="btn btn-secondary"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
-        <button id="btn-export-json" class="btn btn-secondary"><i class="fa-solid fa-file-code"></i> Export JSON</button>
+        <button type="button" id="btn-export-csv" class="btn btn-secondary"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV</button>
+        <button type="button" id="btn-export-json" class="btn btn-secondary"><i class="fa-solid fa-file-code" aria-hidden="true"></i> Export JSON</button>
       </div>
 
       <div class="filters-row">
         <div class="select-group">
-          <label><i class="fa-solid fa-city"></i> District</label>
+          <label for="filter-district"><i class="fa-solid fa-city" aria-hidden="true"></i> District</label>
           <select id="filter-district" class="custom-select">
-            <option value="">All Districts (14)</option>
+            <option value="">All Districts</option>
           </select>
         </div>
 
         <div class="select-group">
-          <label><i class="fa-solid fa-map-pin"></i> Locality / Village</label>
+          <label for="filter-village"><i class="fa-solid fa-map-pin" aria-hidden="true"></i> Locality / Village</label>
           <select id="filter-village" class="custom-select">
             <option value="">All Localities</option>
           </select>
         </div>
 
         <div class="select-group">
-          <label><i class="fa-solid fa-building"></i> Property Type</label>
+          <label for="filter-type"><i class="fa-solid fa-building" aria-hidden="true"></i> Property Type</label>
           <select id="filter-type" class="custom-select">
             <option value="">All Types</option>
             <option value="apartment">Apartments / Highrise</option>
@@ -136,37 +139,38 @@
         </div>
 
         <div class="select-group">
-          <label><i class="fa-solid fa-truck-ramp-box"></i> Readiness / Completion</label>
+          <label for="filter-readiness"><i class="fa-solid fa-truck-ramp-box" aria-hidden="true"></i> Proposed Completion</label>
           <select id="filter-readiness" class="custom-select">
             <option value="">All Stages</option>
-            <option value="ready">Ready to Move (&le; 2026)</option>
-            <option value="nearing">Nearing Completion (2026-2027)</option>
-            <option value="under_construction">Under Construction (2028+)</option>
+            <option value="ready">Target Date Passed</option>
+            <option value="nearing">Due Within 12 Months</option>
+            <option value="under_construction">Due Later</option>
+            <option value="unknown">Date Not Provided</option>
           </select>
         </div>
 
         <div class="select-group">
-          <label><i class="fa-solid fa-arrow-down-short-wide"></i> Sort By</label>
+          <label for="sort-by"><i class="fa-solid fa-arrow-down-short-wide" aria-hidden="true"></i> Sort By</label>
           <select id="sort-by" class="custom-select">
             <option value="units-desc" selected>Residential Units (High to Low)</option>
             <option value="price-asc">Est. Price (Low to High)</option>
             <option value="price-desc">Est. Price (High to Low)</option>
             <option value="name-asc">Project Name (A-Z)</option>
-            <option value="date-desc">Completion Date (Newest)</option>
+            <option value="date-desc">Completion Date (Latest First)</option>
             <option value="area-desc">Total Area (High to Low)</option>
           </select>
         </div>
       </div>
 
       <!-- Quick Filter Pills -->
-      <div class="quick-pills">
-        <span class="pill active" data-pill="all">All Projects</span>
-        <span class="pill" data-pill="tvm">Trivandrum</span>
-        <span class="pill" data-pill="kochi">Ernakulam / Kochi</span>
-        <span class="pill" data-pill="thrissur">Thrissur</span>
-        <span class="pill" data-pill="kozhikode">Kozhikode</span>
-        <span class="pill" data-pill="ready">Ready to Move</span>
-        <span class="pill" data-pill="villas">Villa Communities</span>
+      <div class="quick-pills" role="group" aria-label="Quick filters">
+        <button type="button" class="pill active" data-pill="all" aria-pressed="true">All Projects</button>
+        <button type="button" class="pill" data-pill="tvm" aria-pressed="false">Trivandrum</button>
+        <button type="button" class="pill" data-pill="kochi" aria-pressed="false">Ernakulam / Kochi</button>
+        <button type="button" class="pill" data-pill="thrissur" aria-pressed="false">Thrissur</button>
+        <button type="button" class="pill" data-pill="kozhikode" aria-pressed="false">Kozhikode</button>
+        <button type="button" class="pill" data-pill="ready" aria-pressed="false">Target Date Passed</button>
+        <button type="button" class="pill" data-pill="villas" aria-pressed="false">Villa Communities</button>
       </div>
     </section>
 
@@ -174,61 +178,66 @@
     <section class="charts-grid">
       <div class="chart-card">
         <div class="chart-header">
-          <div class="chart-title"><i class="fa-solid fa-chart-column"></i> Top Kerala Localities by Project Volume</div>
+          <div class="chart-title"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Top Kerala Localities by Project Volume</div>
         </div>
         <div class="chart-container">
-          <canvas id="localityChart"></canvas>
+          <canvas id="localityChart" role="img" aria-label="Top localities by project count"></canvas>
         </div>
       </div>
 
       <div class="chart-card">
         <div class="chart-header">
-          <div class="chart-title"><i class="fa-solid fa-chart-pie"></i> Buyer Delivery Stage Distribution</div>
+          <div class="chart-title"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i> Buyer Delivery Stage Distribution</div>
         </div>
         <div class="chart-container">
-          <canvas id="timelineChart"></canvas>
+          <canvas id="timelineChart" role="img" aria-label="Projects by proposed completion date"></canvas>
         </div>
       </div>
     </section>
 
     <!-- Toolbar & Results Section -->
     <div class="toolbar-row">
-      <div class="results-count">Showing <span id="displayed-count">0</span> of <span id="total-count">0</span> projects</div>
+      <h2 id="results-heading" class="sr-only">Projects</h2>
+      <div class="results-count" role="status" aria-live="polite">Showing <span id="displayed-count">0</span> of <span id="total-count">0</span> projects</div>
       
       <div class="view-options">
-        <button id="btn-show-all" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"><i class="fa-solid fa-list-ul"></i> All Projects</button>
-        <button id="btn-show-favs" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"><i class="fa-solid fa-heart" style="color: var(--rose);"></i> Shortlist (<span id="fav-count">0</span>)</button>
+        <button type="button" id="btn-show-all" aria-pressed="true" class="btn" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"><i class="fa-solid fa-list-ul" aria-hidden="true"></i> All Projects</button>
+        <button type="button" id="btn-show-favs" aria-pressed="false" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;"><i class="fa-solid fa-heart" style="color: var(--rose);" aria-hidden="true"></i> Shortlist (<span id="fav-count">0</span>)</button>
       </div>
     </div>
 
     <!-- Projects Grid -->
     <main id="projects-grid" class="projects-grid"></main>
+    <div class="load-more-row"><button type="button" id="btn-load-more" class="btn btn-secondary" hidden>Show more</button></div>
 
     <!-- Empty State -->
     <div id="empty-state" class="empty-state" style="display: none;">
-      <div class="empty-icon"><i class="fa-solid fa-building-circle-xmark"></i></div>
+      <div class="empty-icon" aria-hidden="true"><i class="fa-solid fa-building-circle-xmark" aria-hidden="true"></i></div>
       <div class="empty-title">No matching properties found</div>
       <div class="empty-desc">Try clearing your filters or searching with a different locality, district, or developer name.</div>
     </div>
 
     <!-- Footer -->
     <footer>
-      <p><i class="fa-solid fa-shield-halved" style="color: var(--emerald);"></i> Official Data Source: Kerala Real Estate Regulatory Authority (K-RERA)</p>
-      <p style="margin-top: 0.3rem;">Firofame Home Buyer Portal &copy; 2026. Empowering buyers with verified real estate intelligence.</p>
+      <p><i class="fa-solid fa-shield-halved" style="color: var(--emerald);" aria-hidden="true"></i> Data Source: Kerala Real Estate Regulatory Authority (K-RERA) public registrations</p>
+      <p style="margin-top: 0.3rem;">Price guides are heuristic estimates from district ₹/sq.ft benchmarks, not developer quotes. Always verify details on the official K-RERA portal.</p>
+      <p style="margin-top: 0.3rem;">Firofame Home Buyer Portal &copy; 2026. Empowering buyers with transparent real estate data.</p>
     </footer>
   </div>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <!-- Floating Comparison Docking Bar -->
-  <div id="compare-dock" class="compare-dock">
+  <div id="compare-dock" class="compare-dock" role="region" aria-label="Comparison tray">
     <div style="font-family: var(--font-heading); font-weight: 700; color: white; font-size: 0.9rem;">
-      <i class="fa-solid fa-code-compare" style="color: var(--primary-light);"></i> Comparing Properties (<span id="compare-count-dock">0</span>/3)
+      <i class="fa-solid fa-code-compare" style="color: var(--primary-light);" aria-hidden="true"></i> Comparing Properties (<span id="compare-count-dock">0</span>/3)
     </div>
     <div id="dock-items" class="dock-items"></div>
     <div style="display: flex; gap: 0.5rem;">
-      <button id="btn-launch-compare" class="btn btn-emerald" style="padding: 0.4rem 0.9rem; font-size: 0.82rem;">
-        Compare Now <i class="fa-solid fa-arrow-right"></i>
+      <button type="button" id="btn-launch-compare" class="btn btn-emerald" style="padding: 0.4rem 0.9rem; font-size: 0.82rem;">
+        Compare Now <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </button>
-      <button id="btn-clear-compare" class="btn btn-secondary" style="padding: 0.4rem 0.6rem; font-size: 0.82rem;">
+      <button type="button" id="btn-clear-compare" class="btn btn-secondary" style="padding: 0.4rem 0.6rem; font-size: 0.82rem;">
         Clear
       </button>
     </div>
@@ -236,54 +245,57 @@
 
   <!-- Project Detail Modal -->
   <div id="modal-overlay" class="modal-overlay">
-    <div class="modal-card">
-      <button id="modal-close" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button type="button" id="modal-close" class="modal-close" aria-label="Close dossier"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       <div id="modal-body"></div>
     </div>
   </div>
 
   <!-- EMI Calculator Modal -->
   <div id="calc-modal-overlay" class="modal-overlay">
-    <div class="modal-card">
-      <button id="calc-modal-close" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
-      <div class="modal-header-title"><i class="fa-solid fa-calculator" style="color: var(--primary-light);"></i> Home Loan EMI Calculator</div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="calc-title">
+      <button type="button" id="calc-modal-close" class="modal-close" aria-label="Close EMI calculator"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <h2 class="modal-header-title" id="calc-title"><i class="fa-solid fa-calculator" style="color: var(--primary-light);" aria-hidden="true"></i> Home Loan EMI Calculator</h2>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Estimate your monthly home loan repayments, principal breakdown, and required down payment.</p>
 
       <div class="calc-grid">
         <div class="calc-group">
-          <label>Estimated Property Price (₹)</label>
-          <input type="number" id="calc-price" class="calc-input" value="6500000" step="100000">
+          <label for="calc-price">Estimated Property Price (₹)</label>
+          <input type="number" id="calc-price" class="calc-input" value="6500000" min="0" step="100000" inputmode="numeric">
         </div>
         <div class="calc-group">
-          <label>Down Payment (%)</label>
-          <input type="number" id="calc-downpay-pct" class="calc-input" value="20" min="0" max="90">
+          <label for="calc-downpay-pct">Down Payment (%)</label>
+          <input type="number" id="calc-downpay-pct" class="calc-input" value="20" min="0" max="100" inputmode="decimal">
         </div>
         <div class="calc-group">
-          <label>Interest Rate (% p.a.)</label>
-          <input type="number" id="calc-rate" class="calc-input" value="8.5" step="0.1">
+          <label for="calc-rate">Interest Rate (% p.a.)</label>
+          <input type="number" id="calc-rate" class="calc-input" value="8.5" min="0" max="30" step="0.05" inputmode="decimal">
         </div>
         <div class="calc-group">
-          <label>Loan Tenure (Years)</label>
-          <input type="number" id="calc-tenure" class="calc-input" value="20" min="1" max="30">
+          <label for="calc-tenure">Loan Tenure (Years)</label>
+          <input type="number" id="calc-tenure" class="calc-input" value="20" min="1" max="40" inputmode="numeric">
         </div>
       </div>
 
-      <div class="calc-results-box">
+      <div class="calc-results-box" role="status" aria-live="polite">
         <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Estimated Monthly EMI</div>
-        <div id="calc-emi-display" class="calc-emi-val">₹42,650 / mo</div>
-        <div style="display: flex; justify-content: space-around; margin-top: 1rem; font-size: 0.85rem; color: var(--text-main);">
+        <div id="calc-emi-display" class="calc-emi-val">₹45,127 / mo</div>
+        <div class="calc-breakdown">
+          <div>Down Payment: <strong id="calc-down-amt">₹13,00,000</strong></div>
           <div>Loan Amount: <strong id="calc-loan-amt">₹52,00,000</strong></div>
-          <div>Total Interest: <strong id="calc-total-interest">₹50,36,000</strong></div>
+          <div>Total Interest: <strong id="calc-total-interest">₹56,30,434</strong></div>
+          <div>Total Payable: <strong id="calc-total-payable">₹1,08,30,434</strong></div>
         </div>
+        <p class="calc-note">Reducing-balance EMI with monthly rests. Excludes processing fees, stamp duty and registration charges.</p>
       </div>
     </div>
   </div>
 
   <!-- Comparison Matrix Modal -->
   <div id="compare-modal-overlay" class="modal-overlay">
-    <div class="modal-card modal-lg">
-      <button id="compare-modal-close" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
-      <div class="modal-header-title"><i class="fa-solid fa-code-compare" style="color: var(--emerald);"></i> Property Side-by-Side Comparison</div>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="compare-title">
+      <button type="button" id="compare-modal-close" class="modal-close" aria-label="Close comparison"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <h2 class="modal-header-title" id="compare-title"><i class="fa-solid fa-code-compare" style="color: var(--emerald);" aria-hidden="true"></i> Property Side-by-Side Comparison</h2>
       <p style="color: var(--text-muted); font-size: 0.9rem;">Comparing key buyer decision metrics for selected properties.</p>
       
       <div id="compare-matrix-container" style="overflow-x: auto;"></div>
@@ -292,14 +304,14 @@
 
   <!-- Due Diligence Checklist Modal -->
   <div id="checklist-modal-overlay" class="modal-overlay">
-    <div class="modal-card">
-      <button id="checklist-modal-close" class="modal-close"><i class="fa-solid fa-xmark"></i></button>
-      <div class="modal-header-title"><i class="fa-solid fa-shield-halved" style="color: var(--amber);"></i> Home Buyer RERA Due Diligence Checklist</div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="checklist-title">
+      <button type="button" id="checklist-modal-close" class="modal-close" aria-label="Close checklist"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <h2 class="modal-header-title" id="checklist-title"><i class="fa-solid fa-shield-halved" style="color: var(--amber);" aria-hidden="true"></i> Home Buyer RERA Due Diligence Checklist</h2>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">Key legal and regulatory items every home buyer in Kerala should verify before booking.</p>
 
       <div id="checklist-items-container">
         <div class="checklist-item">
-          <input type="checkbox" id="chk-1" checked>
+          <input type="checkbox" id="chk-1">
           <label for="chk-1" class="checklist-text">
             <strong>1. K-RERA Registration Verification</strong>
             Verify that the unique RERA registration number (e.g. K-RERA/PRJ/...) is valid on the official K-RERA portal.
@@ -349,6 +361,5 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
 </body>
 </html>

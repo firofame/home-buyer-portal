@@ -1,0 +1,8 @@
+{
+  "name": "home-buyer-portal",
+  "private": true,
+  "description": "Kerala RERA home buyer decision engine (static site)",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
