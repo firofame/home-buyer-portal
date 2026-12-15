@@ -151,9 +151,14 @@
     return /^[6-9]\d{9}$/.test(digits) ? digits : null;
   }
 
+  /** Stored favourites must be an array; anything else (corrupt/tampered storage) becomes []. */
+  function asArray(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
   const api = {
     SQM_TO_SQFT, REGIONAL_RATES, parseReraDate, formatReraDate, classifyReadiness,
-    estimatePrice, formatPriceRange, formatINR, escapeHtml, escapeCsv, enrichProject, normaliseMobile
+    estimatePrice, formatPriceRange, formatINR, escapeHtml, escapeCsv, enrichProject, normaliseMobile, asArray
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

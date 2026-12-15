@@ -69,3 +69,14 @@ test('dataset sanity: every record enriches without NaN', () => {
     assert.ok(['ready', 'nearing', 'under_construction', 'unknown'].includes(e.readiness));
   }
 });
+
+test('asArray guards non-array stored favourites', () => {
+  assert.deepEqual(lib.asArray(['a', 'b']), ['a', 'b']);
+  for (const v of [5, 'abc', { a: 1 }, null, undefined, true]) assert.deepEqual(lib.asArray(v), []);
+  assert.doesNotThrow(() => new Set(lib.asArray(5)));
+});
+
+test('dataset does not include promoter PAN', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'kerala_projects.json'), 'utf8'));
+  assert.ok(data.every(p => !('promoter_pan' in p)));
+});
