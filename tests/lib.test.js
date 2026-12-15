@@ -80,3 +80,88 @@ test('dataset does not include promoter PAN', () => {
   const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'kerala_projects.json'), 'utf8'));
   assert.ok(data.every(p => !('promoter_pan' in p)));
 });
+
+test('parseReraDate rejects impossible calendar dates instead of rolling over', () => {
+  for (const bad of ['2027-02-31 00:00:00.000', '2027-02-29 00:00:00.000', '2027-04-31 00:00:00.000',
+    '2027-13-01 00:00:00.000', '2027-01-32 00:00:00.000', '1989-12-31 00:00:00.000']) {
+    assert.equal(lib.parseReraDate(bad), null, bad);
+    assert.equal(lib.formatReraDate(bad), 'N/A', bad);
+  }
+  assert.equal(lib.parseReraDate('2028-02-29 00:00:00.000').toISOString(), '2028-02-29T00:00:00.000Z');
+  assert.equal(lib.parseReraDate('1990-01-01 00:00:00.000').toISOString(), '1990-01-01T00:00:00.000Z');
+});
+
+test('classifyReadiness honours exact boundaries, leap years and invalid now', () => {
+  const now = new Date(Date.UTC(2026, 11, 14));
+  assert.equal(lib.classifyReadiness('2026-12-14 00:00:00.000', now), 'ready');
+  assert.equal(lib.classifyReadiness('2027-12-14 00:00:00.000', now), 'nearing');
+  assert.equal(lib.classifyReadiness('2027-12-15 00:00:00.000', now), 'under_construction');
+
+  const leapNow = new Date(Date.UTC(2028, 1, 29));
+  assert.equal(lib.classifyReadiness('2029-02-28 00:00:00.000', leapNow), 'nearing');
+  assert.equal(lib.classifyReadiness('2029-03-01 00:00:00.000', leapNow), 'under_construction');
+
+  assert.equal(lib.classifyReadiness('2020-01-01 00:00:00.000', new Date(NaN)), 'unknown');
+  assert.equal(lib.classifyReadiness('2030-01-01 00:00:00.000', null), 'unknown');
+});
+
+test('estimatePrice handles zero/negative sizes and district casing', () => {
+  assert.equal(lib.estimatePrice('Ernakulam', 0), null);
+  assert.equal(lib.estimatePrice('Ernakulam', -100), null);
+  assert.equal(lib.estimatePrice('Ernakulam', NaN), null);
+  assert.deepEqual(lib.estimatePrice('ernakulam', 1000), { min: 5500000, max: 9500000 });
+  assert.deepEqual(lib.estimatePrice('  Ernakulam  ', 1000), { min: 5500000, max: 9500000 });
+  assert.deepEqual(lib.estimatePrice('Nowhere', 1000), { min: 3800000, max: 6200000 });
+  assert.deepEqual(lib.estimatePrice(null, 1000), { min: 3800000, max: 6200000 });
+});
+
+test('price formatting promotes at the crore boundary and rejects non-finite values', () => {
+  assert.equal(lib.formatPriceRange(9999999, 9999999), '₹1.00 Cr - ₹1.00 Cr');
+  assert.equal(lib.formatPriceRange(9999499, 10000000), '₹1.00 Cr - ₹1.00 Cr');
+  assert.equal(lib.formatPriceRange(NaN, 100), 'Not enough data');
+  assert.equal(lib.formatPriceRange(100, Infinity), 'Not enough data');
+  assert.equal(lib.formatPriceRange(undefined, 100), 'Not enough data');
+  assert.equal(lib.formatINR(1234.5), '₹1,235');
+  assert.equal(lib.formatINR(NaN), '₹0');
+  assert.equal(lib.formatINR('garbage'), '₹0');
+  assert.equal(lib.formatINR(-5000000), '₹-50,00,000');
+});
+
+test('escapeCsv neutralises formulas after leading whitespace and controls', () => {
+  assert.equal(lib.escapeCsv(' =SUM(A1)'), `"' =SUM(A1)"`);
+  assert.equal(lib.escapeCsv('\n=SUM(A1)'), "\"'\n=SUM(A1)\"");
+  assert.equal(lib.escapeCsv('\t=SUM(A1)'), "\"'\t=SUM(A1)\"");
+  assert.equal(lib.escapeCsv('@SUM(A1)'), `"'@SUM(A1)"`);
+  assert.equal(lib.escapeCsv(' plain'), '" plain"');
+  assert.equal(lib.escapeHtml(null), '');
+  assert.equal(lib.escapeHtml(undefined), '');
+});
+
+test('enrichProject clamps negative counts and tolerates missing/non-object records', () => {
+  const now = new Date(Date.UTC(2026, 11, 14));
+  const neg = lib.enrichProject(
+    { district: 'Ernakulam', apartment_count: '-5', total_floor_area_sqm: '-100', buildings_count: '-2' }, 0, now);
+  assert.equal(neg.units, 0);
+  assert.equal(neg.area_sqm, 0);
+  assert.equal(neg.avg_unit_sqft, 0);
+  assert.equal(neg.est_price_min, null);
+
+  const missing = lib.enrichProject(null, 7, now);
+  assert.equal(missing.uid, 'prj-7');
+  assert.equal(missing.units, 0);
+  assert.equal(missing.district, 'Unknown');
+  assert.equal(missing.readiness, 'unknown');
+
+  const numericDistrict = lib.enrichProject({ district: 123 }, 0, now);
+  assert.equal(numericDistrict.district, '123');
+});
+
+test('normaliseMobile rejects unusable shapes', () => {
+  assert.equal(lib.normaliseMobile(null), null);
+  assert.equal(lib.normaliseMobile(undefined), null);
+  assert.equal(lib.normaliseMobile(''), null);
+  assert.equal(lib.normaliseMobile('abcdefghij'), null);
+  assert.equal(lib.normaliseMobile('5123456789'), null);
+  assert.equal(lib.normaliseMobile('111111111111'), null);
+  assert.equal(lib.normaliseMobile('01111111111'), null);
+});

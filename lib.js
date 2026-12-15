@@ -35,7 +35,9 @@
     if (!m) return null;
     const y = +m[1], mo = +m[2], d = +m[3];
     if (y < 1990 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    return new Date(Date.UTC(y, mo - 1, d));
+    const date = new Date(Date.UTC(y, mo - 1, d));
+    // Date.UTC rolls impossible dates over (2027-02-31 becomes 2027-03-03); reject those.
+    return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d ? date : null;
   }
 
   function formatReraDate(str) {
@@ -54,9 +56,12 @@
     const d = parseReraDate(dateStr);
     if (!d) return 'unknown';
     const t = d.getTime();
-    const nowT = now.getTime();
+    const nowT = now instanceof Date ? now.getTime() : NaN;
+    if (!Number.isFinite(nowT)) return 'unknown';
     if (t <= nowT) return 'ready';
     const inAYear = new Date(nowT);
+    // 2028-02-29 + 1 year must clamp to 2029-02-28, not roll over to 2029-03-01.
+    if (inAYear.getUTCMonth() === 1 && inAYear.getUTCDate() === 29) inAYear.setUTCDate(28);
     inAYear.setUTCFullYear(inAYear.getUTCFullYear() + 1);
     if (t <= inAYear.getTime()) return 'nearing';
     return 'under_construction';
@@ -68,7 +73,9 @@
    */
   function estimatePrice(district, avgUnitSqft) {
     if (!(avgUnitSqft > 0)) return null;
-    const rates = REGIONAL_RATES[district] || REGIONAL_RATES.DEFAULT;
+    const wanted = String(district ?? '').trim().toLowerCase();
+    const key = Object.keys(REGIONAL_RATES).find(name => name.toLowerCase() === wanted);
+    const rates = key ? REGIONAL_RATES[key] : REGIONAL_RATES.DEFAULT;
     return {
       min: Math.max(2500000, avgUnitSqft * rates.min),
       max: Math.max(3500000, avgUnitSqft * rates.max)
@@ -76,12 +83,13 @@
   }
 
   function formatRupeesShort(v) {
-    if (v >= 10000000) return `₹${(v / 10000000).toFixed(2)} Cr`;
+    // Promote to crore once the lakh figure would round up to 100.0 L (₹99,99,999).
+    if (v >= 10000000 || Number((v / 100000).toFixed(1)) >= 100) return `₹${(v / 10000000).toFixed(2)} Cr`;
     return `₹${(v / 100000).toFixed(1)} L`;
   }
 
   function formatPriceRange(min, max) {
-    if (min == null || max == null) return 'Not enough data';
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return 'Not enough data';
     return `${formatRupeesShort(min)} - ${formatRupeesShort(max)}`;
   }
 
@@ -101,19 +109,21 @@
 
   function escapeCsv(val) {
     let s = String(val ?? '');
-    // Neutralise spreadsheet formula injection.
-    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    // Neutralise spreadsheet formula injection, including after leading
+    // whitespace/control characters that spreadsheet apps trim before parsing.
+    if (/^\s*[=+\-@]/.test(s)) s = "'" + s;
     return `"${s.replace(/"/g, '""')}"`;
   }
 
   /** Derive buyer metrics from a raw RERA record. Missing values stay missing. */
   function enrichProject(p, index, now = new Date()) {
-    const units = parseInt(p.apartment_count || 0, 10) || 0;
-    const areaSqm = toNum(p.total_floor_area_sqm);
+    if (!p || typeof p !== 'object') p = {};
+    const units = Math.max(0, parseInt(p.apartment_count || 0, 10) || 0);
+    const areaSqm = Math.max(0, toNum(p.total_floor_area_sqm));
     const areaSqft = areaSqm * SQM_TO_SQFT;
     const avgSqftPerUnit = units > 0 && areaSqft > 0 ? Math.round(areaSqft / units) : 0;
 
-    const bldCount = parseInt(p.buildings_count || 0, 10) || 0;
+    const bldCount = Math.max(0, parseInt(p.buildings_count || 0, 10) || 0);
     let propType = 'apartment';
     if (bldCount >= 4 && units / (bldCount || 1) <= 3) {
       propType = 'villa';
@@ -121,7 +131,7 @@
       propType = 'plot';
     }
 
-    const district = (p.district || '').trim() || 'Unknown';
+    const district = String(p.district ?? '').trim() || 'Unknown';
     const est = estimatePrice(district, avgSqftPerUnit);
     const compDate = parseReraDate(p.proposed_completion_date);
 
