@@ -1,8 +1,7 @@
 # Handover
 
-What the code can't tell you: options we rejected, and why. The code already shows what we chose.
+Only what the code, README and git history can't tell you: options rejected in discussion and never committed, the user's reasons, live state, open items.
 
 ## Rejected options
 
-- An EMI calculator: removed in #1 (reason not recorded).
-- Keeping promoter PAN in the data: dropped in #2.
+- None recorded yet.
