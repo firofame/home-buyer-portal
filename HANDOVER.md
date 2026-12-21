@@ -1,13 +1,8 @@
 # Handover
 
-Static Kerala RERA project explorer (`kerala_projects.json`), logic in `lib.js` with tests.
-
-## Decisions (why)
-
-- EMI calculator removed: out of scope for the decision tool.
-- Promoter PAN and unused project fields dropped from the data (privacy, size).
-- CDN assets pinned with SRI; CSV export guards against formula injection.
+What the code can't tell you: options we rejected, and why. The code already shows what we chose.
 
 ## Rejected options
 
-- None recorded yet. Add them here as they come up.
+- An EMI calculator: removed in #1 (reason not recorded).
+- Keeping promoter PAN in the data: dropped in #2.
