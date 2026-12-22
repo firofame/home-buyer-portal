@@ -18,6 +18,11 @@
     'DEFAULT': { min: 3800, max: 6200 }
   };
 
+  // Some RERA records have a wrong area or unit count (11 sq.ft or 1,15,071 sq.ft per unit); a size
+  // outside these limits is treated as missing, so it gives no misleading size or price.
+  const MIN_UNIT_SQFT = 200;
+  const MAX_UNIT_SQFT = 10000;
+
   const toNum = (v) => {
     const n = typeof v === 'number' ? v : parseFloat(v);
     return Number.isFinite(n) ? n : 0;
@@ -121,7 +126,8 @@
     const units = Math.max(0, parseInt(p.apartment_count || 0, 10) || 0);
     const areaSqm = Math.max(0, toNum(p.total_floor_area_sqm));
     const areaSqft = areaSqm * SQM_TO_SQFT;
-    const avgSqftPerUnit = units > 0 && areaSqft > 0 ? Math.round(areaSqft / units) : 0;
+    const perUnit = units > 0 ? Math.round(areaSqft / units) : 0;
+    const avgSqftPerUnit = perUnit >= MIN_UNIT_SQFT && perUnit <= MAX_UNIT_SQFT ? perUnit : 0;
 
     const bldCount = Math.max(0, parseInt(p.buildings_count || 0, 10) || 0);
     let propType = 'apartment';
