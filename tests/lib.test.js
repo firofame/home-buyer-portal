@@ -167,7 +167,7 @@ test('normaliseMobile rejects unusable shapes', () => {
 });
 
 test('enrichProject treats implausible unit sizes as missing', () => {
-  const size = (apartment_count, total_floor_area_sqm) => enrichProject({ district: 'Kollam', apartment_count, total_floor_area_sqm }, 0);
+  const size = (apartment_count, total_floor_area_sqm) => lib.enrichProject({ district: 'Kollam', apartment_count, total_floor_area_sqm }, 0);
   for (const p of [size('1', '10690'), size('100', '100')]) {
     assert.equal(p.avg_unit_sqft, 0);
     assert.equal(p.est_price_min, null);
