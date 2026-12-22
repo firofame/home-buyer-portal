@@ -165,3 +165,14 @@ test('normaliseMobile rejects unusable shapes', () => {
   assert.equal(lib.normaliseMobile('111111111111'), null);
   assert.equal(lib.normaliseMobile('01111111111'), null);
 });
+
+test('enrichProject treats implausible unit sizes as missing', () => {
+  const size = (apartment_count, total_floor_area_sqm) => enrichProject({ district: 'Kollam', apartment_count, total_floor_area_sqm }, 0);
+  for (const p of [size('1', '10690'), size('100', '100')]) {
+    assert.equal(p.avg_unit_sqft, 0);
+    assert.equal(p.est_price_min, null);
+    assert.equal(p.est_price_str, 'Not enough data');
+    assert.ok(p.area_sqm > 0); // the recorded total is still shown
+  }
+  assert.equal(size('10', '1000').avg_unit_sqft, 1076);
+});
